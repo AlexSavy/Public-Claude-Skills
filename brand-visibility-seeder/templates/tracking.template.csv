@@ -1,0 +1,41 @@
+ID,Platform,Wave,Tier,Selected,Status,Live_URL,Public_Handle,Notes
+1,Telegra.ph,Wave 1 (Zero-CAPTCHA),A,Pending_Choice,Pending,,,Pure REST API
+2,Pinterest Business,Wave 1 (Zero-CAPTCHA),A,Pending_Choice,Pending,,,Meta domain_verify + board + pins
+3,Substack,Wave 1 (Zero-CAPTCHA),S,Pending_Choice,Pending,,,Dofollow publication post
+4,Medium,Wave 1 (Zero-CAPTCHA),B,Pending_Choice,Pending,,,Original story
+5,Quora,Wave 1 (Zero-CAPTCHA),B,Pending_Choice,Pending,,,Profile bio + link
+6,Notion,Wave 1 (Zero-CAPTCHA),D,Pending_Choice,Pending,,,Public indexed .notion.site page
+7,SpeakerDeck,Wave 1 (Zero-CAPTCHA),C,Pending_Choice,Pending,,,DR 85 profile + PDF deck
+8,Flickr,Wave 1 (Zero-CAPTCHA),D,Pending_Choice,Pending,,,DR 92 profile bio + links
+9,SoundCloud,Wave 1 (Zero-CAPTCHA),D,Pending_Choice,Pending,,,Profile + website links
+10,Vocal.media,Wave 1 (Zero-CAPTCHA),D,Pending_Choice,Pending,,,Author bio
+11,Industry Directory,Wave 1 (Zero-CAPTCHA),C,Optional,Pending,,,Optional vertical directory (G2/Capterra/Clutch/etc.)
+12,Bluesky,Wave 2 (1-Click CAPTCHA),B,Pending_Choice,Pending,,,Custom @domain DID handle
+13,Mastodon.social,Wave 2 (1-Click CAPTCHA),B,Pending_Choice,Pending,,,DR 91 green rel=me verified
+14,Internet Archive,Wave 2 (1-Click CAPTCHA),B,Pending_Choice,Pending,,,S3 open dataset + PDF
+15,Dev.to,Wave 2 (1-Click CAPTCHA),C,Pending_Choice,Pending,,,Technical / open-data article
+16,Hashnode,Wave 2 (1-Click CAPTCHA),C,Pending_Choice,Pending,,,Publication + article
+17,Note.com,Wave 2 (1-Click CAPTCHA),B,Pending_Choice,Pending,,,Structured research note
+18,Discord,Wave 2 (1-Click CAPTCHA),B,Pending_Choice,Pending,,,Community server + permanent invite
+19,LinkedIn,Wave 2 (1-Click CAPTCHA),S,Pending_Choice,Pending,,,Founder/editor profile + Company Page
+20,Crunchbase,Wave 2 (1-Click CAPTCHA),C,Pending_Choice,Pending,,,DR 91 account + OAuth org profile
+21,Beehiiv,Wave 3 (White-Hat / SMS),A,Pending_Choice,Pending,,,No-CC trial -> Free Launch + Dofollow post
+22,X (Twitter),Wave 3 (White-Hat / SMS),S,Pending_Choice,Pending,,,Clean IP; avatar + banner + pinned thread
+23,Reddit,Wave 3 (White-Hat / SMS),S,Pending_Choice,Pending,,,Clean IP; profile + organic warmup
+24,Trustpilot,Wave 3 (White-Hat / SMS),S,Pending_Choice,Pending,,,Business claim + phone Step 3
+25,GitHub,Wave 3 (White-Hat / SMS),B,Pending_Choice,Pending,,,Org + verified domain + open repo
+26,Linktree,Wave 3 (White-Hat / SMS),D,Pending_Choice,Pending,,,White-hat link-in-bio hub
+27,Product Hunt,Wave 3 (White-Hat / SMS),C,Pending_Choice,Pending,,,SSO (Google/X/LinkedIn) SaaS launch
+28,IndieHackers,Wave 3 (White-Hat / SMS),B,Pending_Choice,Pending,,,SSO (Google/X) founder/product page
+29,Tumblr,Wave 3 (White-Hat / SMS),C,Pending_Choice,Pending,,,White-hat microblog
+30,Qiita,Wave 3 (White-Hat / SMS),C,Pending_Choice,Pending,,,Tech/dev article platform
+31,Gravatar / WordPress.com,Wave 3 (White-Hat / SMS),D,Pending_Choice,Pending,,,Regular non-CDP browser signup
+32,Twitch,Wave 3 (White-Hat / SMS),D,Pending_Choice,Pending,,,Regular non-CDP browser signup
+33,Instagram,Wave 4 (Consumer Social / Device),A,Pending_Choice,Pending,,,Clean IP/mobile -> Business profile + kit
+34,Facebook Page,Wave 4 (Consumer Social / Device),A,Pending_Choice,Pending,,,Meta Business Suite Page + kit
+35,Threads,Wave 4 (Consumer Social / Device),A,Pending_Choice,Pending,,,1-click linked to Instagram
+36,TikTok,Wave 4 (Consumer Social / Device),A,Pending_Choice,Pending,,,Mobile app signup + launch kit
+37,YouTube,Wave 4 (Consumer Social / Device),S,Pending_Choice,Pending,,,Brand Google channel + Data API v3 ready
+38,Telegram Channel,Wave 4 (Consumer Social / Device),A,Pending_Choice,Pending,,,Mobile @channel + Bot API automation
+39,Google Business Profile,Wave 4 (Consumer Social / Device),A,Pending_Choice,Pending,,,Local business address/video verification
+40,Optional Directories,Wave 4 (Consumer Social / Device),C,Optional,Pending,,,TrustMRR / ScamAdviser / Wikidata

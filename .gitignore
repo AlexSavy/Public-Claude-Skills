@@ -1,0 +1,27 @@
+# Secrets & local environment files (NEVER commit)
+.env
+.env.*
+!**/*.example
+*CREDENTIALS*.md
+!**/*.template.md
+PROJECT_BRIEF.md
+telegraph_live.json
+TRACKING.csv
+*.key
+*.pem
+*.p12
+*.pfx
+
+# Local generated brand packs & Chrome profiles
+social_pack_*/
+.brand_seeder_chrome/
+
+# Python / OS artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.DS_Store
+Thumbs.db
+desktop.ini

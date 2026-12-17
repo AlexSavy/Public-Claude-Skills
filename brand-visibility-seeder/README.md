@@ -1,0 +1,87 @@
+# Brand Visibility & Entity Seeder (`brand-visibility-seeder`)
+
+Single-task, **CMS-agnostic** AI agent skill (**Claude Code** + **Antigravity**, Windows / macOS / Linux) that guides any brand from zero to a verified multi-platform entity graph:
+- **Interactive Phase 0 Intake & 40-Platform Picker:** Collects brand sources, CMS type (**WordPress, Joomla, Hugo, Webflow, Shopify, or generic webroot**), email/IMAP auto-approval config, optional phone/SMS setup, tracker preference, and lets you **choose exactly which platforms to register and which to skip** across 4 waves:
+  - **Wave 1 (11 platforms):** Zero-CAPTCHA / API & Auto-Email (`Telegra.ph`, `Pinterest Business`, `Substack`, `Medium`, `Quora`, `Notion`, `SpeakerDeck`, `Flickr`, `SoundCloud`, `Vocal.media`, optional Industry Directory)
+  - **Wave 2 (9 platforms):** Real Chrome CDP + 1-Click Human CAPTCHA (`Bluesky`, `Mastodon.social`, `Internet Archive`, `Dev.to`, `Hashnode`, `Note.com`, `Discord`, `LinkedIn`, `Crunchbase`)
+  - **Wave 3 (12 platforms):** Web, SaaS & SMS-Verified (`Beehiiv`, `X/Twitter`, `Reddit`, `Trustpilot`, `GitHub`, `Linktree`, `Product Hunt`, `IndieHackers`, `Tumblr`, `Qiita`, `Gravatar`, `Twitch`)
+  - **Wave 4 (8 platforms):** Major Consumer Social, Video & Local Launch Kits (`Instagram`, `Facebook Page`, `Threads`, `TikTok`, `YouTube`, `Telegram Channel`, `Google Business Profile`, optional directories)
+- **3 CMS-Agnostic Domain Ownership Proofs:** Bluesky `/.well-known/atproto-did`, Pinterest `<meta name="p:domain_verify">`, and Mastodon green `rel="me"` badge — with step-by-step instructions for **WordPress, Joomla, Hugo, and cPanel/static hosting**.
+- **Clean Schema & Zero Leaks:** Wires verified public URLs into `Organization.sameAs` JSON-LD and keeps all credentials strictly inside local gitignored files.
+
+> **Single-Task Scope (`1 skill = 1 task`):** Builds and verifies a brand's off-page social & entity graph.
+>
+> **CMS Compatibility:** Works with **WordPress** (Yoast / Rank Math / WPCode), **Joomla**, **Hugo**, **Webflow**, **Shopify**, and any custom/static webroot.
+>
+> **Language Policy:** All skill files, prompts, intake interviews, CLI commands, and agent responses are strictly in **English**. Brand bios and posts published to external platforms may be written in your project's target market language(s).
+
+---
+
+## Installation
+
+### Claude Code (CLI / VS Code)
+```bash
+git clone https://github.com/AlexSavy/Public-Claude-Skills.git
+cp -R Public-Claude-Skills/brand-visibility-seeder ~/.claude/skills/
+```
+Connect **Playwright MCP** to real Google Chrome on CDP port `9222`:
+```bash
+claude mcp add playwright -- npx @playwright/mcp@latest --cdp-endpoint http://127.0.0.1:9222
+```
+
+### Antigravity
+- **Windows (PowerShell):**
+  ```powershell
+  git clone https://github.com/AlexSavy/Public-Claude-Skills.git
+  Copy-Item -Recurse -Force "Public-Claude-Skills\brand-visibility-seeder" "$env:USERPROFILE\.gemini\config\skills\brand-visibility-seeder"
+  ```
+- **macOS / Linux:**
+  ```bash
+  git clone https://github.com/AlexSavy/Public-Claude-Skills.git
+  cp -R Public-Claude-Skills/brand-visibility-seeder ~/.gemini/config/skills/
+  ```
+Ensure **Playwright MCP** is connected to real Google Chrome on `http://127.0.0.1:9222`.
+
+---
+
+## Prerequisites
+
+- **Required:** Google Chrome (or Chromium) + Playwright MCP + Python 3.10+ (standard library only — zero `pip install` needed).
+- **Optional (Auto-IMAP email OTPs):** Copy `templates/env.mail.example` to `.env.mail` inside your local output folder (never commit it).
+- **Optional (SMS gateway):** Built-in `5sim.net` support (`templates/env.5sim.example` -> `.env.5sim`, enforcing dedicated service numbers for major networks), or bring any other SMS provider API via local gitignored `.env.sms`.
+- **Optional (Google Sheets tracking):** Any configured Google Sheets MCP or `gsheets` CLI with Editor access. Without it, the skill tracks everything locally in `TRACKING.csv`.
+
+---
+
+## Quick Start (English Prompt)
+
+```text
+Run the brand-visibility-seeder skill for my brand on https://example.com (CMS: WordPress). Start with the English intake interview and let me choose which platforms to register.
+```
+
+---
+
+## Directory Structure
+
+```text
+brand-visibility-seeder/
+├── README.md                                   # Standalone install & usage guide
+├── SKILL.md                                    # Main cross-platform Phase 0–5 runbook
+├── references/
+│   ├── 01-proven-platforms.md                  # Selectable 40-platform catalog across 4 waves
+│   ├── 02-domain-verification-and-schema.md    # WordPress/Joomla/Hugo/Static proofs + Organization.sameAs
+│   └── 03-tracking-and-gsheets.md              # Local CSV & Google Sheets tracking rules
+├── scripts/
+│   ├── check_inbox.py                          # Portable IMAP OTP & activation-link extractor
+│   ├── 5sim_otp.py                             # Portable 5sim.net SMS/OTP helper (stdlib Python)
+│   ├── launch_chrome_cdp.ps1                   # Persistent real Chrome CDP 9222 launcher (Windows)
+│   ├── launch_chrome_cdp.sh                    # Persistent real Chrome CDP 9222 launcher (macOS/Linux)
+│   ├── publish_telegraph.py                    # 100%-API Telegra.ph publisher
+│   └── verify_live_profiles.py                 # Live HTTP 200, domain proofs & Organization.sameAs auditor
+└── templates/
+    ├── project-brief.template.md               # Phase 0 intake brief template
+    ├── credentials-vault.template.md           # Local gitignored credentials vault template
+    ├── tracking.template.csv                   # Local 40-platform CSV tracker template
+    ├── env.mail.example                        # Local IMAP config template
+    └── env.5sim.example                        # Local 5sim API key template
+```

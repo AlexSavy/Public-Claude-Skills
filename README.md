@@ -1,0 +1,49 @@
+# Public Claude & Antigravity Skills (`Public-Claude-Skills`)
+
+A curated collection of **universal, CMS-agnostic, single-task AI agent skills** for **Claude Code** and **Antigravity** (Windows, macOS, and Linux).
+
+Every skill in this repository follows four core principles:
+1. **`1 Skill = 1 Task`:** Focused, modular workflows — never bloated all-in-one pipelines.
+2. **CMS-Agnostic:** Works seamlessly across **WordPress**, **Joomla**, **Hugo**, **Webflow**, **Shopify**, and plain HTML/Markdown websites.
+3. **Standalone Folder + Dedicated `README.md`:** Copy any single top-level folder and start using it immediately.
+4. **English-Only Operations:** All `SKILL.md` instructions, prompts, CLI commands, scripts, and agent responses are strictly in **English**.
+
+---
+
+## Skills Catalog
+
+| Skill Folder | Single Task | CMS Compatibility | Guide |
+| :--- | :--- | :--- | :--- |
+| [`brand-visibility-seeder/`](./brand-visibility-seeder/) | Build a verified off-page brand entity graph across up to 40 selectable platforms + domain ownership proofs + `Organization.sameAs` JSON-LD | WordPress, Joomla, Hugo, Webflow, Shopify, cPanel/Static | [README](./brand-visibility-seeder/README.md) |
+
+---
+
+## Quick Installation
+
+Clone the repository once, then copy whichever individual skill folder you need:
+
+### Claude Code
+```bash
+git clone https://github.com/AlexSavy/Public-Claude-Skills.git
+cp -R Public-Claude-Skills/<skill-name> ~/.claude/skills/
+```
+*(Or copy into `<your-project>/.claude/skills/<skill-name>/` for per-project scope.)*
+
+### Antigravity
+- **Windows (PowerShell):**
+  ```powershell
+  git clone https://github.com/AlexSavy/Public-Claude-Skills.git
+  Copy-Item -Recurse -Force "Public-Claude-Skills\<skill-name>" "$env:USERPROFILE\.gemini\config\skills\<skill-name>"
+  ```
+- **macOS / Linux:**
+  ```bash
+  git clone https://github.com/AlexSavy/Public-Claude-Skills.git
+  cp -R Public-Claude-Skills/<skill-name> ~/.gemini/config/skills/
+  ```
+*(Or copy into `<your-project>/.agents/skills/<skill-name>/` for per-project scope.)*
+
+---
+
+## Contributing & Standards
+
+Want to add a new skill? Every contribution must follow [`CONTRIBUTING.md`](./CONTRIBUTING.md) (`1 skill = 1 task`, CMS-agnostic support for WordPress/Joomla/Hugo/static, standalone folder with its own `README.md`, 100% English prompts/commands/agent responses, and zero secrets).

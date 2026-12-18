@@ -43,7 +43,7 @@
 - **Confirmed User Handoff Gates:** `<e.g. User will paste DNS TXT / HTML meta snippets and confirm 'ready'; User will click 1-click CAPTCHAs in Chrome>`
 
 ## 6. Browser & Tracking
-- **Browser Engine:** `Real Google Chrome (CDP port 9222) + Playwright MCP`
+- **Browser Engine:** `<Native Claude in Chrome (claude --chrome) OR Real Google Chrome (CDP port 9222) + Playwright MCP>`
 - **Cadence:** `Wave 1 Zero-CAPTCHA batch -> Wave 2-4 one platform at a time with clean Pause-and-Wait handoffs`
 - **Tracker Mode:** `<Local TRACKING.csv / Google Sheet / Both>`
 - **Google Sheet URL (if used, Editor access required):** `<URL or None>`

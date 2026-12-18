@@ -1,6 +1,7 @@
 # Brand Visibility & Entity Seeder (`brand-visibility-seeder`)
 
 Single-task, **CMS-agnostic** AI agent skill (**Claude Code** + **Antigravity**, Windows / macOS / Linux) that guides any brand from zero to a verified multi-platform entity graph:
+- **Automatic Environment & Browser Readiness Check (`Step 0.0`):** On startup, runs `scripts/check_env.py`, detects whether **Claude's native `Claude in Chrome` (`claude --chrome`)** or **Playwright MCP (`CDP 9222`)** is active, reports your exact machine readiness, and offers 1-command installation for anything missing.
 - **Interactive Phase 0 Intake & 40-Platform Picker (`L1`–`L4` Difficulty + Verification Badges):** Collects brand sources, CMS/DNS access preferences (**direct agent access OR clean pause-and-wait handoffs** when you prefer adding DNS TXT records, HTML `<meta>` tags, or SMS codes yourself), email/IMAP auto-approval config, optional phone/SMS setup, tracker preference, and lets you **choose exactly which platforms to register and which to skip** — displaying the exact difficulty (`L1`–`L4`) and required checks (`Email OTP`, `HTML <meta>`, `/.well-known/`, `DNS TXT`, `CAPTCHA`, `OAuth`, `Phone SMS`, `Mobile App`) next to every option across 4 waves:
   - **Wave 1 (11 platforms):** Zero-CAPTCHA / API & Auto-Email (`Telegra.ph`, `Pinterest Business`, `Substack`, `Medium`, `Quora`, `Notion`, `SpeakerDeck`, `Flickr`, `SoundCloud`, `Vocal.media`, optional Industry Directory)
   - **Wave 2 (9 platforms):** Real Chrome CDP + 1-Click Human CAPTCHA (`Bluesky`, `Mastodon.social`, `Internet Archive`, `Dev.to`, `Hashnode`, `Note.com`, `Discord`, `LinkedIn`, `Crunchbase`)
@@ -25,10 +26,15 @@ Single-task, **CMS-agnostic** AI agent skill (**Claude Code** + **Antigravity**,
 git clone https://github.com/AlexSavy/Public-Claude-Skills.git
 cp -R Public-Claude-Skills/brand-visibility-seeder ~/.claude/skills/
 ```
-Connect **Playwright MCP** to real Google Chrome on CDP port `9222`:
-```bash
-claude mcp add playwright -- npx @playwright/mcp@latest --cdp-endpoint http://127.0.0.1:9222
-```
+Choose **either** browser mode (the skill auto-detects whichever is active):
+- **Option 1 — Native `Claude in Chrome` (Recommended — zero MCP setup):** Install the official **Claude in Chrome** extension (`https://claude.ai/chrome`) and start Claude Code with:
+  ```bash
+  claude --chrome
+  ```
+- **Option 2 — Playwright MCP (Fallback for API-key mode / Linux / WSL):**
+  ```bash
+  claude mcp add playwright -- npx @playwright/mcp@latest --cdp-endpoint http://127.0.0.1:9222
+  ```
 
 ### Antigravity
 - **Windows (PowerShell):**
@@ -47,7 +53,7 @@ Ensure **Playwright MCP** is connected to real Google Chrome on `http://127.0.0.
 
 ## Prerequisites
 
-- **Required:** Google Chrome (or Chromium) + Playwright MCP + Python 3.10+ (standard library only — zero `pip install` needed).
+- **Required:** Google Chrome (or Chromium) + Python 3.10+ (standard library only — zero `pip install` needed) + **either** native `Claude in Chrome` (`claude --chrome`) **or** Playwright MCP / Antigravity browser agent. *(If anything is missing, `scripts/check_env.py` detects it automatically at startup and offers to set it up.)*
 - **Optional (Auto-IMAP email OTPs):** Copy `templates/env.mail.example` to `.env.mail` inside your local output folder (never commit it).
 - **Optional (SMS gateway):** Built-in `5sim.net` support (`templates/env.5sim.example` -> `.env.5sim`, enforcing dedicated service numbers for major networks), or bring any other SMS provider API via local gitignored `.env.sms`.
 - **Optional (Google Sheets tracking):** Any configured Google Sheets MCP or `gsheets` CLI with Editor access. Without it, the skill tracks everything locally in `TRACKING.csv`.
@@ -73,6 +79,7 @@ brand-visibility-seeder/
 │   ├── 02-domain-verification-and-schema.md    # WordPress/Joomla/Hugo/Static proofs + Organization.sameAs
 │   └── 03-tracking-and-gsheets.md              # Local CSV & Google Sheets tracking rules
 ├── scripts/
+│   ├── check_env.py                            # Automatic OS, Python, Chrome & browser-driver readiness probe
 │   ├── check_inbox.py                          # Portable IMAP OTP & activation-link extractor
 │   ├── 5sim_otp.py                             # Portable 5sim.net SMS/OTP helper (stdlib Python)
 │   ├── launch_chrome_cdp.ps1                   # Persistent real Chrome CDP 9222 launcher (Windows)

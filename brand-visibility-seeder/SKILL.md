@@ -40,9 +40,25 @@ Portable, **CMS-agnostic** runbook (works in **Claude Code** and **Antigravity**
 
 ---
 
-## Phase 0 — Interactive Intake Interview (MANDATORY BEFORE ANY ACTION)
+## Phase 0 — Automatic Environment Check & Interactive Intake (MANDATORY BEFORE ANY ACTION)
 
-Before creating files, calling APIs, or opening Chrome, run a structured intake interview strictly in **English**. Group the questions clearly so the user can reply in 1–2 concise turns.
+Before creating project files, calling APIs, or opening external sites, run **Step 0.0 (Configuration & Browser Readiness Check)** and present a brief readiness report alongside **Step 0.1–0.2 (Interactive Intake)** strictly in **English**.
+
+### Step 0.0 — Automatic Configuration Audit & Missing-Tool Setup Offer (RUN FIRST)
+
+1. Run the zero-dependency preflight probe:
+   ```bash
+   python <skill_dir>/scripts/check_env.py
+   ```
+   *(If `python` is not found, try `python3`.)*
+2. Inspect both the `check_env.py` JSON output AND the browser tools available in your current agent session:
+   - **Mode 1 — Native `Claude in Chrome` Active (`claude --chrome`):** If Claude's native Chrome extension tools are available in your tool list, mark Browser Driver as **`Ready — Native Claude in Chrome`** (recommended for Claude Code Pro/Max/Team: zero MCP setup, no CDP `9222` flag needed, works even on CDP-sensitive sites like Gravatar & Twitch).
+   - **Mode 2 — Playwright MCP / Chrome DevTools MCP / Built-in Browser Subagent Active:** Mark Browser Driver as **`Ready — Playwright / CDP Browser`**.
+   - **Mode 3 — No Browser Tool Active (or Chrome / Python missing):** **Immediately report what is installed vs. what is missing** and **offer to install/configure the missing pieces right away**:
+     - For **Claude Code with a paid subscription (easiest):** Tell the user they can install the official **Claude in Chrome** extension (`https://claude.ai/chrome`) and run `claude --chrome` (verify with `/chrome`; note: must run in native Windows/macOS terminal, not WSL2).
+     - For **Playwright MCP (universal fallback — works in Claude Code, API-key mode, Antigravity, Linux):** Offer to run `claude mcp add playwright -- npx @playwright/mcp@latest --cdp-endpoint http://127.0.0.1:9222` for them (remind them to restart the Claude Code session once after adding a new MCP server so tools load).
+     - If **Google Chrome** or **Python 3.10+** is missing, offer to run the OS package installer (`winget` on Windows, `brew` on macOS, `apt`/`dnf` on Linux) after user confirmation.
+3. Show a concise **4-line Configuration Summary** at the top of your first message (`Python`, `Chrome`, `Active Browser Driver`, `Optional Integrations: Local CSV ready; IMAP / SMS / Google Sheets configurable below`) before asking the intake questions.
 
 ### Step 0.1 — Collect Brand Sources & Access / Handoff Modes
 
@@ -175,9 +191,16 @@ Offer quick presets:
 
 ---
 
-## Phase 2 — Launch Persistent Real Chrome (CDP 9222)
+## Phase 2 — Connect to Real Desktop Chrome (Auto-Selected Driver)
 
-Headless/embedded webviews trigger Cloudflare `403` on Substack, Quora, Mastodon.social, SpeakerDeck, Crunchbase, and Flickr. Always run **real desktop Google Chrome** with an isolated user-data directory and attach Playwright MCP to `http://127.0.0.1:9222`:
+Headless/embedded webviews trigger Cloudflare `403` on Substack, Quora, Mastodon.social, SpeakerDeck, Crunchbase, and Flickr. Always use **real desktop Google Chrome** via whichever driver was detected in **Step 0.0**:
+
+### Option A — Native `Claude in Chrome` (`claude --chrome`) or Built-in Browser Subagent *(Zero Extra Launch Needed)*
+- If native **Claude in Chrome** tools (or Antigravity's built-in browser agent) are active in your session, **use them directly**.
+- **Do NOT launch a second Chrome instance on CDP port `9222`** — native `Claude in Chrome` talks directly to the user's open Chrome via Native Messaging (which also avoids CDP debugger detection on Gravatar and Twitch!).
+
+### Option B — Playwright MCP / Chrome DevTools MCP (`http://127.0.0.1:9222`)
+If using Playwright MCP or Chrome DevTools MCP and `check_env.py` reported `"cdp_port_listening": false`, launch persistent desktop Google Chrome with an isolated user-data directory:
 
 - **Windows (PowerShell — run in background / daemon mode so Chrome stays open):**
   ```powershell
@@ -190,7 +213,7 @@ Headless/embedded webviews trigger Cloudflare `403` on Substack, Quora, Mastodon
 
 Attach via Playwright MCP (`browser_navigate`, `browser_snapshot`, `browser_fill_form`, `browser_click`, `browser_evaluate`).
 
-> **Note for Gravatar & Twitch:** These two check for CDP debugger flags (`blackbox-api` / Integrity API). If selected, guide the user to register them in a normal non-CDP browser window.
+> **Note for Gravatar & Twitch (only when using Option B / CDP `9222`):** These two check for CDP debugger flags (`blackbox-api` / Integrity API). Under CDP `9222`, guide the user to register them in a normal non-CDP browser window (under native `claude --chrome`, they work in normal Chrome).
 > **Tip for PDF uploads when Playwright file chooser restricts filesystem roots:** For small PDFs (<100 KB, e.g., SpeakerDeck), inject a `File` via base64 `DataTransfer` directly into `<input type="file">` inside `browser_evaluate`.
 
 ---

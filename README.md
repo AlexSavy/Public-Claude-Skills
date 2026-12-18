@@ -23,10 +23,18 @@ Every skill in this repository follows four core principles:
 Clone the repository once, then copy whichever individual skill folder you need:
 
 ### Claude Code
-```bash
-git clone https://github.com/AlexSavy/Public-Claude-Skills.git
-cp -R Public-Claude-Skills/<skill-name> ~/.claude/skills/
-```
+- **Windows (PowerShell):**
+  ```powershell
+  git clone https://github.com/AlexSavy/Public-Claude-Skills.git
+  New-Item -ItemType Directory -Force -Path "$env:USERPROFILE\.claude\skills" | Out-Null
+  Copy-Item -Recurse -Force "Public-Claude-Skills\<skill-name>" "$env:USERPROFILE\.claude\skills\<skill-name>"
+  ```
+- **macOS / Linux:**
+  ```bash
+  git clone https://github.com/AlexSavy/Public-Claude-Skills.git
+  mkdir -p ~/.claude/skills
+  cp -R Public-Claude-Skills/<skill-name> ~/.claude/skills/
+  ```
 *(Or copy into `<your-project>/.claude/skills/<skill-name>/` for per-project scope.)*
 
 ### Antigravity

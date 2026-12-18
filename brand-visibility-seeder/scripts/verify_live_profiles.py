@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """
 Verify live production website Organization.sameAs JSON-LD, domain ownership proofs
-(Bluesky atproto-did, Pinterest p:domain_verify, Mastodon rel="me"), and HTTP 200 status
-of every profile URL listed in sameAs.
+(Bluesky atproto-did, Pinterest p:domain_verify, Mastodon rel="me" in <link> or <a>),
+and HTTP 200 status of every profile URL listed in sameAs.
+
+Works across WordPress (Yoast / Rank Math / WPCode), Joomla, Hugo, Webflow, Shopify, and custom HTML
+regardless of HTML attribute ordering or Organization subtype.
 
 Usage:
   python verify_live_profiles.py --site "https://example.com/"
@@ -10,11 +13,24 @@ Usage:
 """
 
 import argparse
+from html.parser import HTMLParser
 import json
 import re
-import sys
 import urllib.error
 import urllib.request
+
+ORG_TYPES = {
+    "Organization",
+    "Corporation",
+    "LocalBusiness",
+    "ProfessionalService",
+    "OnlineBusiness",
+    "NewsMediaOrganization",
+    "EducationalOrganization",
+    "NGO",
+    "Brand",
+    "Person",
+}
 
 
 def fetch(url: str, timeout: int = 15) -> tuple[int, str]:
@@ -28,11 +44,33 @@ def fetch(url: str, timeout: int = 15) -> tuple[int, str]:
         return 0, str(e)
 
 
+class ProofHTMLParser(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__()
+        self.pinterest_tokens: list[str] = []
+        self.rel_me_links: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        attr_map = {k.lower(): (v or "") for k, v in attrs if k}
+        t = tag.lower()
+        if t == "meta":
+            name = (attr_map.get("name") or attr_map.get("property") or "").strip().lower()
+            content = attr_map.get("content", "").strip()
+            if name == "p:domain_verify" and content:
+                self.pinterest_tokens.append(content)
+        elif t in ("link", "a"):
+            rel_tokens = {tok.lower() for tok in attr_map.get("rel", "").split() if tok}
+            href = attr_map.get("href", "").strip()
+            if "me" in rel_tokens and href:
+                self.rel_me_links.append(href)
+
+
 def find_org_nodes(obj) -> list[dict]:
     found = []
     if isinstance(obj, dict):
         t = obj.get("@type")
-        if t == "Organization" or (isinstance(t, list) and "Organization" in t):
+        types = {t} if isinstance(t, str) else (set(t) if isinstance(t, list) else set())
+        if (types & ORG_TYPES) or ("sameAs" in obj and types):
             found.append(obj)
         for v in obj.values():
             found.extend(find_org_nodes(v))
@@ -51,7 +89,7 @@ def main() -> int:
     args = parser.parse_args()
 
     site = args.site.rstrip("/") + "/"
-    status, html = fetch(site)
+    status, html_text = fetch(site)
     print(f"SITE: {site} -> HTTP {status}")
     if status != 200:
         return 1
@@ -60,23 +98,26 @@ def main() -> int:
     did_status, did_body = fetch(site + ".well-known/atproto-did")
     print(f"PROOF [Bluesky atproto-did]: HTTP {did_status} | {did_body.strip()[:60]}")
 
+    # Parse HTML <meta> and <link>/<a> rel="me" regardless of attribute order
+    hp = ProofHTMLParser()
+    hp.feed(html_text)
+
     # Domain proof 2: Pinterest meta tag
-    p_match = re.search(r'p:domain_verify["\']?\s+content=["\']?([a-f0-9]+)', html, re.I)
-    p_val = p_match.group(1) if p_match else None
+    p_val = hp.pinterest_tokens[0] if hp.pinterest_tokens else None
     p_ok = (p_val == args.expected_pinterest) if args.expected_pinterest else bool(p_val)
     print(f"PROOF [Pinterest p:domain_verify]: {'OK' if p_ok else 'MISSING'} | value={p_val}")
 
-    # Domain proof 3: Mastodon rel="me"
-    me_links = re.findall(r'<link[^>]+rel=["\']?me["\']?[^>]+href=["\']?([^"\'\s>]+)', html, re.I)
+    # Domain proof 3: Mastodon rel="me" (<link> or <a>)
+    me_links = list(dict.fromkeys(hp.rel_me_links))
     me_ok = any(args.expected_rel_me in u for u in me_links) if args.expected_rel_me else bool(me_links)
     print(f"PROOF [Mastodon rel=me]: {'OK' if me_ok else 'MISSING'} | links={me_links}")
 
     # Parse JSON-LD Organization.sameAs
-    scripts = re.findall(r'<script[^>]*application/ld\+json[^>]*>(.*?)</script>', html, re.I | re.S)
+    scripts = re.findall(r'<script[^>]*application/ld\+json[^>]*>(.*?)</script>', html_text, re.I | re.S)
     same_as: list[str] = []
     for raw in scripts:
         try:
-            data = json.loads(raw)
+            data = json.loads(raw.strip())
         except Exception:
             continue
         for org in find_org_nodes(data):
@@ -86,6 +127,7 @@ def main() -> int:
             elif isinstance(sa, str):
                 same_as.append(sa)
 
+    same_as = list(dict.fromkeys(same_as))
     print(f"SCHEMA [Organization.sameAs]: {len(same_as)} URLs")
     for u in same_as:
         if args.check_sameas:

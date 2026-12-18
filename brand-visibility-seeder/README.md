@@ -22,10 +22,18 @@ Single-task, **CMS-agnostic** AI agent skill (**Claude Code** + **Antigravity**,
 ## Installation
 
 ### Claude Code (CLI / VS Code)
-```bash
-git clone https://github.com/AlexSavy/Public-Claude-Skills.git
-cp -R Public-Claude-Skills/brand-visibility-seeder ~/.claude/skills/
-```
+- **Windows (PowerShell):**
+  ```powershell
+  git clone https://github.com/AlexSavy/Public-Claude-Skills.git
+  New-Item -ItemType Directory -Force -Path "$env:USERPROFILE\.claude\skills" | Out-Null
+  Copy-Item -Recurse -Force "Public-Claude-Skills\brand-visibility-seeder" "$env:USERPROFILE\.claude\skills\brand-visibility-seeder"
+  ```
+- **macOS / Linux:**
+  ```bash
+  git clone https://github.com/AlexSavy/Public-Claude-Skills.git
+  mkdir -p ~/.claude/skills
+  cp -R Public-Claude-Skills/brand-visibility-seeder ~/.claude/skills/
+  ```
 Choose **either** browser mode (the skill auto-detects whichever is active):
 - **Option 1 — Native `Claude in Chrome` (Recommended — zero MCP setup):** Install the official **Claude in Chrome** extension (`https://claude.ai/chrome`) and start Claude Code with:
   ```bash

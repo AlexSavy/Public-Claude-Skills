@@ -14,6 +14,7 @@ Usage:
 import argparse
 import email
 from email.header import decode_header
+import html
 import imaplib
 import os
 import re
@@ -82,25 +83,27 @@ def main() -> int:
             frm = decode_mime_words(str(msg.get("From", "")))
             subj = decode_mime_words(str(msg.get("Subject", "")))
             print(f"--- #{msg_id.decode()} | FROM: {frm} | SUBJ: {subj}")
-            if filt and (filt in frm.lower() or filt in subj.lower()):
-                body = ""
-                if msg.is_multipart():
-                    for part in msg.walk():
-                        if part.get_content_type() in ("text/plain", "text/html"):
-                            payload = part.get_payload(decode=True)
-                            if payload:
-                                body += payload.decode(errors="ignore") + "\n"
-                else:
-                    payload = msg.get_payload(decode=True)
-                    if payload:
-                        body = payload.decode(errors="ignore")
-                urls = re.findall(r'https?://[^\s<>"\']+', body)
-                codes = re.findall(r"\b[A-Z0-9]{5,8}\b", subj + " " + re.sub(r"<[^>]+>", " ", body))
-                num_codes = re.findall(r"\b\d{5,8}\b", subj + " " + body)
+            body = ""
+            if msg.is_multipart():
+                for part in msg.walk():
+                    if part.get_content_type() in ("text/plain", "text/html"):
+                        payload = part.get_payload(decode=True)
+                        if payload:
+                            body += payload.decode(errors="ignore") + "\n"
+            else:
+                payload = msg.get_payload(decode=True)
+                if payload:
+                    body = payload.decode(errors="ignore")
+            if filt and (filt in frm.lower() or filt in subj.lower() or filt in body.lower()):
+                raw_urls = re.findall(r'https?://[^\s<>"\']+', body)
+                urls = list(dict.fromkeys(html.unescape(u).rstrip(").;,") for u in raw_urls))
+                plain_body = html.unescape(re.sub(r"<[^>]+>", " ", body))
+                codes = re.findall(r"\b[A-Z0-9]{5,8}\b", subj + " " + plain_body)
+                num_codes = re.findall(r"\b\d{5,8}\b", subj + " " + plain_body)
                 print("  URLS:", urls[:12])
                 print("  NUMERIC_CODES:", num_codes[:10])
                 print("  ALPHANUM_CODES:", [c for c in codes if any(ch.isdigit() for ch in c)][:10])
-                clean_text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", body)).strip()
+                clean_text = re.sub(r"\s+", " ", plain_body).strip()
                 print("  TEXT:", clean_text[:600])
     return 0
 

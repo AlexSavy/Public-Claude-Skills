@@ -70,6 +70,7 @@ Ask the user for:
    - Target GEO(s) & published brand copy language(s) (e.g., `US / EN`, `CA / EN + FR`, `UK / EN`, `DE / DE`, `PL / PL`)
    - Project vertical & network setup: **Standard Brand (SaaS / E-commerce / Local Business / Media / Agency)** vs **Regulated / High-Scrutiny Vertical (Finance / Crypto / Health / Legal)**, and whether the user is on a **clean residential IP** or VPN
    - Brand guidelines, logo/avatar files, docs, datasets, or live URLs to draw real facts from, plus optional founder/editor persona name (First + Last) for LinkedIn / Substack / Crunchbase / Product Hunt
+   - **Existing official social profiles (if any):** Ask if the brand already owns any active profiles (e.g., LinkedIn, X, Facebook, YouTube, GitHub) so we include them in `Organization.sameAs`, cross-link them, and mark those platforms as `Already Live (Skip Signup)` instead of creating duplicates
 2. **Website / CMS & Domain / DNS Access Mode (for `<meta>` tags, `rel="me"`, `/.well-known/`, `DNS TXT`, and `Organization.sameAs`):**
    - **Website / `<head>` / Webroot Access:**
      - **Option A (Direct Agent Access):** User grants local repo + deploy access, SFTP/SSH, WP-CLI, or CMS access -> agent deploys HTML `<meta>`, `<link rel="me">`, `/.well-known/atproto-did`, and JSON-LD directly.
@@ -178,12 +179,19 @@ Offer quick presets:
    - For a custom SMS provider: inspect official API docs, save key strictly inside local gitignored `<output_dir>/.env.sms`, generate `<output_dir>/sms_adapter.py`, and run a balance/services smoke test.
 3. **Google Sheets permission check (if Sheets tracking chosen):** Verify read + write access on the target tab before starting waves.
 4. **Prepare Brand Asset Pack inside `<output_dir>/` (only assets needed for selected platforms):**
-   - **Visuals (exact platform dimensions, zero text clipping):**
+   - **Visuals (exact platform dimensions, zero text clipping, zero `pip install` required):**
      - `avatar_800x800.png` (universal profile photo across all waves)
      - `banner_1500x500.png` (X/Twitter, Bluesky, Mastodon, Substack, Medium, LinkedIn, Facebook)
      - `youtube_banner_2560x1440.png` (if YouTube selected)
      - `og_1200x630.png` (Beehiiv, Dev.to, Hashnode, Pinterest, Facebook/X cards)
      - `pin_1000x1500_01.png` & `pin_1000x1500_02.png` (if Pinterest selected)
+     - *Zero-dependency generation tip (works identically on Windows, macOS, and Linux without `Pillow` or `reportlab`):* Write clean HTML/SVG templates using the brand's real logo/colors and render crisp PNGs & multi-page clickable PDFs directly with the installed Chrome binary found by `check_env.py`:
+       ```bash
+       # Render exact-dimension PNG asset:
+       "<chrome_path>" --headless --disable-gpu --screenshot="<output_dir>/banner_1500x500.png" --window-size=1500,500 "<output_dir>/banner.html"
+       # Render clickable 2-3 page PDF report (for SpeakerDeck / Internet Archive):
+       "<chrome_path>" --headless --disable-gpu --print-to-pdf="<output_dir>/report.pdf" "<output_dir>/report.html"
+       ```
    - **Open-Data / Authority & Social Launch Copy (grounded strictly in the user's real sources):**
      - Ready-to-paste bios (140-char Note/Bluesky, 150-char Instagram/Threads, 160-char X/TikTok, full About for Facebook/YouTube/LinkedIn/Trustpilot)
      - Structured **CSV + JSON** open dataset (CC BY 4.0) & **2–3 page PDF Report** with clickable links (if Internet Archive / SpeakerDeck / GitHub selected)

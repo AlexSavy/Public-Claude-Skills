@@ -4,38 +4,39 @@ description: >-
   CMS-agnostic, single-task Brand Visibility & Entity Seeding skill for Claude Code
   and Antigravity (Windows, macOS, Linux). Works with WordPress, Joomla, Hugo,
   Webflow, Shopify, and any static or custom website. Starts with an English
-  interactive intake interview (brand sources, CMS/hosting type, email/IMAP
-  auto-approval, optional phone or SMS gateway, tracking mode, and interactive
-  40-platform selection/skip picker), registers and verifies selected profiles across
-  4 priority waves, wires 3 domain ownership proofs (Bluesky DID, Pinterest meta,
-  Mastodon rel="me") and Organization.sameAs JSON-LD for any CMS, and logs live
-  status to a local tracker or Google Sheet plus a gitignored vault. Use whenever
-  someone asks to build an off-page brand entity footprint and verified social graph
-  from scratch.
+  interactive intake interview (brand sources, website/CMS & domain/DNS access or
+  pause-and-wait handoff mode, email/IMAP auto-approval, phone or SMS gateway,
+  tracking mode, and interactive 40-platform picker showing exact difficulty levels
+  L1-L4 and required verifications like DNS TXT, HTML meta tag, .well-known file,
+  CAPTCHA, OAuth, or SMS), registers and verifies selected profiles across 4 waves,
+  wires domain ownership proofs and Organization.sameAs JSON-LD, and logs live status.
+  Use whenever someone asks to build an off-page brand entity footprint and verified
+  social graph from scratch.
 ---
 
 # Brand Visibility & Entity Seeder (`brand-visibility-seeder`)
 
-Portable, **CMS-agnostic** runbook (works in **Claude Code** and **Antigravity** on Windows, macOS, and Linux; supports **WordPress, Joomla, Hugo, Webflow, Shopify, and any custom/static webroot**) for turning any website or brand into a verified multi-platform entity graph with up to **40 selectable platforms**, **3 domain ownership proofs**, published research/open-data artifacts, `Organization.sameAs` JSON-LD, and clean progress tracking.
+Portable, **CMS-agnostic** runbook (works in **Claude Code** and **Antigravity** on Windows, macOS, and Linux; supports **WordPress, Joomla, Hugo, Webflow, Shopify, and any custom/static webroot**) for turning any website or brand into a verified multi-platform entity graph across up to **40 selectable platforms**, complete with **difficulty & verification labels (`L1`–`L4`)**, **domain ownership proofs**, published research/open-data artifacts, `Organization.sameAs` JSON-LD, and clean progress tracking.
 
 > **Single-Task Scope (`1 skill = 1 task`):** Builds and verifies a brand's off-page social & entity graph.
 > **Language Policy:** Conduct all prompts, intake questions, CLI commands, status logs, and agent responses strictly in **English**. Brand bios, posts, and articles published to external platforms may be written in the project's target market language(s).
 
-> **Core philosophy:** Start by interviewing the user and letting them **choose exactly which platforms to register and which to skip** across all 4 waves (from 100% automated Zero-CAPTCHA publishing to major white-hat consumer socials like X/Twitter, Instagram, Facebook, Threads, TikTok, YouTube, Telegram, Reddit, GitHub, Trustpilot, Product Hunt, and Google Business Profile). Execute automated waves first, then step cleanly through human-gated and device-gated platforms without fighting anti-bot walls.
+> **Core philosophy:** Start by collecting what access the user wants to grant (website/CMS, domain/DNS, email, phone/SMS) — **never require direct credentials if the user prefers doing an action themselves; instead, pause cleanly and wait for their confirmation whenever a manual DNS record, HTML tag, SMS code, or CAPTCHA is needed**. Show exact difficulty (`L1`–`L4`) and required checks (`Email OTP`, `HTML <meta>`, `/.well-known/`, `DNS TXT`, `CAPTCHA`, `OAuth`, `SMS`, `Mobile App`) upfront so the user picks their exact platform mix with zero surprises.
 
 ---
 
 ## Hard Safety & Compliance Rules (Non-Negotiable)
 
 1. **Zero CAPTCHA / anti-bot bypass:** NEVER click, solve, wait out, or bypass reCAPTCHA, hCaptcha, Cloudflare Turnstile, PerimeterX, Arkose, or Face Liveness. Fill every non-CAPTCHA field first, pause cleanly, and ask the user to complete the challenge in the visible browser window.
-2. **Zero secret leakage:** NEVER store passwords, API keys, IMAP credentials, or 5sim tokens in shared trackers, Google Sheets, git commits, or chat logs. Keep all secrets strictly inside local gitignored files (`.env.mail`, `.env.5sim`, `SOCIAL_CREDENTIALS.md`, `telegraph_live.json`).
+2. **Zero secret leakage:** NEVER store passwords, API keys, IMAP credentials, DNS tokens, or 5sim tokens in shared trackers, Google Sheets, git commits, or chat logs. Keep all secrets strictly inside local gitignored files (`.env.mail`, `.env.5sim`, `.env.sms`, `SOCIAL_CREDENTIALS.md`, `telegraph_live.json`).
 3. **Zero fake identity / payment data:** NEVER enter credit cards (always pick Free / Launch / no-CC-required plans) and NEVER invent fake phone numbers.
-4. **SMS Gateway routing & budget discipline:**
+4. **Respect Access Boundaries (Direct Access vs. Pause-and-Wait):** Whenever the user chooses NOT to provide direct access to their **website/CMS**, **domain DNS**, **email inbox**, or **phone/SMS**, NEVER attempt workarounds and NEVER skip domain verification silently — output the exact copy-paste record/tag/instruction, **pause that step, wait for the user to confirm `"done / ready"`**, verify propagation/HTTP live, and then continue.
+5. **SMS Gateway routing & budget discipline:**
    - **Targeted numbers first (`5sim` or any SMS provider):** For major social networks and platforms (`linkedin`, `instagram`, `twitter`, `facebook`, `tiktok`, `google`, `telegram`, `discord`, `reddit`, `beehiiv`, `trustpilot`, `github`), ALWAYS query and buy **platform-specific (dedicated/targeted) numbers** matching that exact service — NEVER waste generic `other` numbers on major socials. Reserve generic `other` numbers strictly for secondary or unlisted platforms that have no dedicated service code.
    - **Budget & refund hygiene:** ALWAYS check live prices & delivery rates first, confirm country with the user before purchasing, immediately `ban` rejected numbers and `cancel` undelivered numbers for full refunds, and `finish` successful orders.
    - **Custom SMS API providers:** If the user supplies a different SMS service (e.g., SMS-Activate, GrizzlySMS, DaisySMS, OnlineSim, TextVerified, Twilio), read its official API documentation, store the API key strictly in local gitignored `.env.sms`, adapt a local helper script dynamically, and enforce the exact same targeted-product + refund discipline.
-5. **Niche & IP hygiene:** For standard brands on clean residential IPs, major socials (X, Instagram, Facebook, Threads, Reddit, GitHub, Linktree, Trustpilot, Product Hunt) work smoothly. For regulated or high-scrutiny verticals (Finance, Crypto, Health, Legal, VPN), warn the user before enabling platforms with strict Day-0 moderation and frame Day-0 bios/posts around factual open-data research (see [02-domain-verification-and-schema.md](./references/02-domain-verification-and-schema.md)).
-6. **English-Only Agent Operations:** Every intake question, CLI command, status update, and final report MUST be in **English**.
+6. **Niche & IP hygiene:** For standard brands on clean residential IPs, major socials (X, Instagram, Facebook, Threads, Reddit, GitHub, Linktree, Trustpilot, Product Hunt) work smoothly. For regulated or high-scrutiny verticals (Finance, Crypto, Health, Legal, VPN), warn the user before enabling platforms with strict Day-0 moderation and frame Day-0 bios/posts around factual open-data research (see [02-domain-verification-and-schema.md](./references/02-domain-verification-and-schema.md)).
+7. **English-Only Agent Operations:** Every intake question, CLI command, status update, and final report MUST be in **English**.
 
 ---
 
@@ -43,7 +44,7 @@ Portable, **CMS-agnostic** runbook (works in **Claude Code** and **Antigravity**
 
 Before creating files, calling APIs, or opening Chrome, run a structured intake interview strictly in **English**. Group the questions clearly so the user can reply in 1–2 concise turns.
 
-### Step 0.1 — Collect Project Inputs & Tooling
+### Step 0.1 — Collect Brand Sources & Access / Handoff Modes
 
 Ask the user for:
 
@@ -52,47 +53,97 @@ Ask the user for:
    - Website CMS / hosting stack (**WordPress**, **Joomla**, **Hugo / Static**, **Webflow / Shopify**, or **cPanel / Generic Webroot**)
    - Target GEO(s) & published brand copy language(s) (e.g., `US / EN`, `CA / EN + FR`, `UK / EN`, `DE / DE`, `PL / PL`)
    - Project vertical & network setup: **Standard Brand (SaaS / E-commerce / Local Business / Media / Agency)** vs **Regulated / High-Scrutiny Vertical (Finance / Crypto / Health / Legal)**, and whether the user is on a **clean residential IP** or VPN
-   - **Sources of truth for copy, facts & visuals:**
-     - Local website repo path (and whether the agent may edit & deploy `<head>` meta tags, `/.well-known/atproto-did`, and `Organization.sameAs` JSON-LD)
-     - Brand guidelines, logo/avatar files, docs, datasets, or live URLs to draw real facts from
-   - Optional founder/editor persona name (First + Last) for LinkedIn / Substack / Crunchbase / Product Hunt
-2. **Email & Auto-Approval Mode:**
+   - Brand guidelines, logo/avatar files, docs, datasets, or live URLs to draw real facts from, plus optional founder/editor persona name (First + Last) for LinkedIn / Substack / Crunchbase / Product Hunt
+2. **Website / CMS & Domain / DNS Access Mode (for `<meta>` tags, `rel="me"`, `/.well-known/`, `DNS TXT`, and `Organization.sameAs`):**
+   - **Website / `<head>` / Webroot Access:**
+     - **Option A (Direct Agent Access):** User grants local repo + deploy access, SFTP/SSH, WP-CLI, or CMS access -> agent deploys HTML `<meta>`, `<link rel="me">`, `/.well-known/atproto-did`, and JSON-LD directly.
+     - **Option B (No Site Access — User Action & Wait):** User keeps site access private -> whenever a file/tag/schema edit is required, agent provides an exact copy-paste snippet for their CMS, **pauses, and waits for the user to confirm `"deployed / ready"`** before clicking Verify.
+   - **Domain / DNS Access (for `DNS TXT` / `CNAME` checks):**
+     - **Option A (Direct DNS API / Panel Access):** Agent adds required `TXT`/`CNAME` records and verifies DNS propagation automatically.
+     - **Option B (No DNS Access — User Action & Wait):** Agent provides exact `Type`, `Host`, and `Value` fields, **pauses, waits for the user to confirm `"DNS added"`**, verifies live DNS propagation (`nslookup` / `dig`), and then triggers verification.
+3. **Email & Auto-Approval Mode:**
    - Registration email address (e.g., `info@yourdomain.com`) — ready to use, or needs setup first?
    - How should verification codes & activation links be handled?
      - **Option A (Recommended — Auto-IMAP):** User puts IMAP host/port/user/pass into local gitignored `.env.mail` (template: [env.mail.example](./templates/env.mail.example)) -> agent reads OTPs & links automatically via `scripts/check_inbox.py`.
      - **Option B (Connected Mail CLI/MCP):** e.g., Gmail CLI or MCP server if configured.
-     - **Option C (Manual Relay):** Agent pauses at each email verification screen and asks the user to paste the code or activation link.
-3. **Phone & SMS Verification Mode:**
-   - **Option A (`5sim.net` API — built-in):** User puts their API key in local gitignored `.env.5sim` (template: [env.5sim.example](./templates/env.5sim.example)) -> agent uses `scripts/5sim_otp.py`. **Strict routing rule:** always purchase **service-specific targeted numbers** for major socials (`linkedin`, `instagram`, `twitter`, `facebook`, `tiktok`, `google`, `telegram`, `beehiiv`, `trustpilot`, `discord`, `reddit`), and use generic `other` numbers **only** for secondary/unlisted sites.
-   - **Option B (Any Other SMS Gateway API — Bring Your Own Provider):** User names another SMS service (e.g., SMS-Activate, GrizzlySMS, DaisySMS, OnlineSim, TextVerified, SMSPVA, etc.) and puts their API key in local gitignored `.env.sms` -> agent looks up that provider's official API docs, adapts/builds a lightweight local Python helper on the fly, verifies balance & service codes (targeted service codes for major socials, generic only for secondary sites), and runs the same refund-safe flow.
-   - **Option C (User's Own Phone / SIM):** Recommended for white-hat primary socials (X, Instagram, Facebook, YouTube, Trustpilot, Telegram) so the brand retains long-term recovery ownership.
-   - **Option D (Zero-SMS Mode):** Skip all phone-gated platforms (still unlocks 20+ high-DR live profiles).
-4. **Tracking & Output Location:**
+     - **Option C (No Mail Access — Pause & Wait):** Agent pauses after sending each confirmation email and **waits for the user to paste the OTP/link or confirm `"email verified"`**.
+4. **Phone & SMS Verification Mode:**
+   - **Option A (`5sim.net` API — built-in):** User puts API key in local gitignored `.env.5sim` ([env.5sim.example](./templates/env.5sim.example)) -> agent uses `scripts/5sim_otp.py` (**dedicated service numbers** for major socials; generic `other` **only** for secondary unlisted sites).
+   - **Option B (Any Other SMS Gateway API — Bring Your Own Provider):** User names another SMS service (SMS-Activate, GrizzlySMS, DaisySMS, OnlineSim, TextVerified, etc.) and puts key in local gitignored `.env.sms` -> agent reads official API docs, builds a local adapter, and enforces targeted service codes + auto-refunds.
+   - **Option C (User's Own Phone / SIM — Pause & Wait):** Recommended for flagship white-hat socials (X, Instagram, Facebook, YouTube, Trustpilot, Telegram). User provides the phone number (or enters it directly in Chrome), agent **pauses at the SMS step, waits for the user to supply the OTP or confirm `"SMS done"`**, and continues.
+   - **Option D (No Phone / Zero-SMS Mode):** Automatically skips phone-mandatory platforms (still unlocks 20+ high-DR live profiles).
+5. **Tracking & Output Location:**
    - Output directory for assets & local vault (default: `./social_pack_<brand>/`, must be gitignored!)
-   - Progress tracker preference:
-     - **Local CSV tracker** (`TRACKING.csv`, template: [tracking.template.csv](./templates/tracking.template.csv)) — works everywhere with zero plugins
-     - **Google Sheet** — user shares Sheet URL and grants **Editor** access to their connected Sheets CLI/MCP account (see [03-tracking-and-gsheets.md](./references/03-tracking-and-gsheets.md))
+   - Progress tracker preference: **Local CSV tracker** (`TRACKING.csv`, [tracking.template.csv](./templates/tracking.template.csv)) OR **Google Sheet** (Editor access required, see [03-tracking-and-gsheets.md](./references/03-tracking-and-gsheets.md)).
 
-### Step 0.2 — Interactive Platform Selection (Choose What to Register & What to Skip)
+### Step 0.2 — Interactive Platform Selection (With Difficulty `L1`–`L4` & Expected Verification Checks)
 
-Present the **40 selectable platforms** grouped into **4 Waves** (full playbook in [01-proven-platforms.md](./references/01-proven-platforms.md)) and ask the user to choose a preset OR specify exact platforms to **include** and **skip**:
+Present the **40 selectable platforms** grouped into **4 Waves** — **always displaying the Difficulty Level (`L1`–`L4`) and exact Verification Checks next to each platform** so the user knows upfront whether a platform needs only an email code, an HTML `<meta>` tag, a `DNS TXT` record, a 1-click CAPTCHA, OAuth, SMS, or a mobile app (full table in [01-proven-platforms.md](./references/01-proven-platforms.md)):
 
-- **Wave 1 — Zero-CAPTCHA / 100% Automated in Real Chrome (11 platforms):**
-  `Telegra.ph` (API), `Pinterest Business` (domain verify + pins), `Substack` (Dofollow post), `Medium`, `Quora`, `Notion` (indexed `.notion.site`), `SpeakerDeck` (DR 85 + PDF), `Flickr` (DR 92), `SoundCloud`, `Vocal.media`, plus optional **Industry / Niche Directory** *(e.g., G2, Capterra, Clutch, or vertical directory)*
-- **Wave 2 — Real Chrome + 1-Click Human CAPTCHA, One by One (9 platforms):**
-  `Bluesky` (custom `@yourdomain.com` DID), `Mastodon.social` (DR 91 + green `rel="me"`), `Internet Archive` (PDF + CSV + JSON via S3 API), `Dev.to`, `Hashnode`, `Note.com`, `Discord` (permanent invite), `LinkedIn`, `Crunchbase` (DR 91)
+> **Difficulty Legend:**
+> - **`L1` (Easy — Fully Auto):** Pure API or Email OTP/link only (0 CAPTCHA, 0 DNS/site edits, 0 phone).
+> - **`L2` (Low-Med — 1-Click Check or Site/DNS Proof):** 1-click CAPTCHA, OAuth SSO, or simple website `<meta>` / `<link rel="me">` / `/.well-known/` file / `DNS TXT` domain ownership proof.
+> - **`L3` (Med-High — Phone/SMS or Strict Clean-IP Gate):** Requires SMS OTP (`5sim` / custom SMS API / own phone) or clean residential IP + Arkose/PerimeterX puzzle.
+> - **`L4` (High — User Device / Mobile App / Business Verification):** Requires mobile app, aged Google/Meta account on clean IP, or video/address verification (agent prepares full copy & media kit).
+
+- **Wave 1 — Zero-CAPTCHA / Automated API & Email (11 platforms):**
+  1. `Telegra.ph` — **`[L1 · Checks: None (pure REST API)]`**
+  2. `Pinterest Business` — **`[L2 · Checks: Email link + HTML <meta name="p:domain_verify"> tag on site OR DNS TXT record]`**
+  3. `Substack` — **`[L1 · Checks: Email 6-digit OTP]`**
+  4. `Medium` — **`[L1 · Checks: Email OTP / magic link]`**
+  5. `Quora` — **`[L1 · Checks: Email OTP (Turnstile auto-passes in real Chrome)]`**
+  6. `Notion` (public indexed `.notion.site`) — **`[L1 · Checks: Email 6-digit OTP]`**
+  7. `SpeakerDeck` (`DR 85` + PDF deck) — **`[L1 · Checks: Email activation link]`**
+  8. `Flickr` (`DR 92`) — **`[L1 · Checks: Email 1-click link]`**
+  9. `SoundCloud` — **`[L1 · Checks: Email activation link]`**
+  10. `Vocal.media` — **`[L1 · Checks: Email activation link]`**
+  11. `Industry / Niche Directory` *(optional, e.g. G2 / Capterra / Clutch)* — **`[L1–L2 · Checks: Business domain email]`**
+
+- **Wave 2 — Real Chrome + 1-Click Human CAPTCHA & Domain Proofs (9 platforms):**
+  12. `Bluesky` (`@yourdomain.com` handle) — **`[L2 · Checks: Email + 1x hCaptcha + /.well-known/atproto-did file on site OR DNS TXT (_atproto)]`**
+  13. `Mastodon.social` (`DR 91` green badge) — **`[L2 · Checks: Email + 1x hCaptcha + <link rel="me"> tag in site <head>/footer]`**
+  14. `Internet Archive` (PDF/CSV/JSON dataset) — **`[L2 · Checks: Email + 1x reCAPTCHA + S3 API keys]`**
+  15. `Dev.to` — **`[L2 · Checks: Email + 1x Cloudflare Turnstile]`**
+  16. `Hashnode` — **`[L1–L2 · Checks: Email magic link (+ optional DNS CNAME/TXT only if mapping custom subdomain)]`**
+  17. `Note.com` — **`[L2 · Checks: Email link + 1x reCAPTCHA v2]`**
+  18. `Discord` (permanent invite) — **`[L2 · Checks: Email link + 1x hCaptcha]`**
+  19. `LinkedIn` — **`[L3 · Checks: Email PIN + possible CAPTCHA or Phone SMS checkpoint]`**
+  20. `Crunchbase` (`DR 91`) — **`[L2–L3 · Checks: Email + Turnstile + 1-click Google/LinkedIn OAuth for Organization claim]`**
+
 - **Wave 3 — White-Hat Web, SaaS & SMS-Verified Platforms (12 platforms — best on clean residential IP):**
-  `Beehiiv` (SMS + Dofollow), `X (Twitter)`, `Reddit`, `Trustpilot`, `GitHub`, `Linktree`, `Product Hunt` (SSO), `IndieHackers` (SSO), `Tumblr`, `Qiita`, `Gravatar / WordPress.com` *(regular non-CDP browser)*, `Twitch` *(regular non-CDP browser)*
-- **Wave 4 — Major Consumer Social, Video & Local Platforms (8 platforms — user device/mobile app/Google account + full agent-prepared launch kit):**
-  `Instagram`, `Facebook Page`, `Threads`, `TikTok`, `YouTube`, `Telegram Channel` *(+ Bot API automation)*, `Google Business Profile`, `Optional Directories` *(TrustMRR / ScamAdviser / Wikidata)*
+  21. `Beehiiv` (Dofollow newsletter) — **`[L3 · Checks: Email + PerimeterX Press & Hold + Phone SMS OTP (+ optional DNS TXT/CNAME for custom domain)]`**
+  22. `X (Twitter)` — **`[L3 · Checks: Clean IP + Email + Arkose puzzle + possible Phone SMS or Webcam Liveness]`**
+  23. `Reddit` — **`[L2–L3 · Checks: Clean IP + Email + Enterprise reCAPTCHA]`**
+  24. `Trustpilot` — **`[L3 · Checks: Domain email (info@domain) + Mandatory Phone SMS OTP (+ optional DNS TXT / HTML meta domain claim)]`**
+  25. `GitHub` (Org + open repo) — **`[L2–L3 · Checks: Clean IP + Email + Arkose puzzle (+ DNS TXT _github-challenge-* for Verified Org domain badge)]`**
+  26. `Linktree` — **`[L2 · Checks: Clean IP + Email link]`**
+  27. `Product Hunt` — **`[L2 · Checks: 1-click OAuth SSO (Google / X / LinkedIn)]`**
+  28. `IndieHackers` — **`[L2 · Checks: 1-click OAuth SSO (Google / X)]`**
+  29. `Tumblr` — **`[L2 · Checks: Clean IP + Email link]`**
+  30. `Qiita` — **`[L2 · Checks: Clean IP + Email + reCAPTCHA]`**
+  31. `Gravatar / WordPress.com` — **`[L2 · Checks: Regular non-CDP browser + Email OTP]`**
+  32. `Twitch` — **`[L2 · Checks: Regular non-CDP browser + Email OTP]`**
+
+- **Wave 4 — Major Consumer Social, Video & Local Platforms (8 platforms — user device/mobile app + full agent-prepared launch kit):**
+  33. `Instagram` — **`[L4 · Checks: Clean IP / Mobile App + Email or Phone SMS (+ optional DNS TXT / HTML meta in Meta Business Suite)]`**
+  34. `Facebook Page` — **`[L4 · Checks: Aged personal FB / Meta Business Suite on clean IP (+ optional DNS TXT / HTML meta domain verify)]`**
+  35. `Threads` — **`[L4 · Checks: 1-click import from Instagram account]`**
+  36. `TikTok` — **`[L4 · Checks: Mobile App (iOS/Android) + Email/Phone OTP (+ DNS TXT for Business domain verify)]`**
+  37. `YouTube` — **`[L4 · Checks: Aged Google Account + Phone SMS to unlock external links/custom features]`**
+  38. `Telegram Channel` — **`[L4 · Checks: Mobile App + Phone SMS (then 100% automated via @BotFather API)]`**
+  39. `Google Business Profile` — **`[L4 · Checks: Business address/service area + Video, Phone, or GSC DNS TXT verification]`**
+  40. `Optional Directories` *(TrustMRR / ScamAdviser / Wikidata)* — **`[L3–L4 · Checks: Stripe/Paddle API key, company registration docs, or press citations]`**
 
 Offer quick presets:
 1. **White-Hat Full Brand Pack (Recommended for SaaS / E-com / Local / Media):** Wave 1 + Wave 2 + chosen Wave 3–4 flagship socials (`X`, `Instagram`, `Facebook`, `Threads`, `YouTube`, `TikTok`, `Telegram`, `Reddit`, `Trustpilot`, `GitHub`, `Linktree`, `Product Hunt`, `GBP`)
-2. **Automated Browser Pack (20–21 platforms):** Wave 1 + Wave 2 (+ `Beehiiv` if SMS enabled) — runs end-to-end in real Chrome CDP
-3. **Zero-CAPTCHA Fast Batch (10–11 platforms):** Wave 1 only — almost zero manual clicks
+2. **Automated Browser Pack (`L1`–`L2`, 20–21 platforms):** Wave 1 + Wave 2 (+ `Beehiiv` if SMS enabled) — runs end-to-end in real Chrome CDP
+3. **Zero-CAPTCHA Fast Batch (`L1`, 10 platforms):** Wave 1 (`L1` items) — zero CAPTCHA, zero DNS/site edits, zero phone
 4. **Custom Selection:** User lists exact platforms to **register** and exact platforms to **skip**
 
-> **Never register any platform the user marked as Skipped.** Save confirmed answers to `<output_dir>/PROJECT_BRIEF.md` (from [project-brief.template.md](./templates/project-brief.template.md)) and initialize `<output_dir>/SOCIAL_CREDENTIALS.md` (from [credentials-vault.template.md](./templates/credentials-vault.template.md)) and `<output_dir>/TRACKING.csv` (marking unselected rows as `Selected=No, Status=Skipped`).
+> **Smart Validation Before Leaving Phase 0:** If the user selects a platform requiring `Phone/SMS` (e.g., `Beehiiv`, `Trustpilot`) while choosing `Zero-SMS Mode`, or selects a platform requiring `Site/DNS proof` (`Pinterest`, `Bluesky @domain`, `Mastodon green badge`, `GitHub Verified Org`) without granting Site/DNS access, **explicitly confirm**:
+> - *"For `<Platform>`, since direct `<Site / DNS / Phone>` access wasn't provided, I will prepare everything and pause when it's time for you to add the `<HTML tag / DNS TXT record / SMS code>` and wait for your confirmation. Keep it in the list or skip it?"*
+>
+> **Never register any platform the user marked as Skipped.** Save confirmed answers to `<output_dir>/PROJECT_BRIEF.md` ([project-brief.template.md](./templates/project-brief.template.md)) and initialize `<output_dir>/SOCIAL_CREDENTIALS.md` ([credentials-vault.template.md](./templates/credentials-vault.template.md)) and `<output_dir>/TRACKING.csv`.
 
 ---
 
@@ -102,12 +153,13 @@ Offer quick presets:
    ```bash
    python <skill_dir>/scripts/check_inbox.py --env <output_dir>/.env.mail
    ```
+   *(If Manual Email Relay was chosen, skip the IMAP check and note that email OTPs will use Pause-and-Wait.)*
 2. **SMS gateway smoke test (if SMS API chosen):**
    - For `5sim`:
      ```bash
      python <skill_dir>/scripts/5sim_otp.py profile --env <output_dir>/.env.5sim
      ```
-   - For a custom SMS provider: inspect the provider's official API docs, save the user's key strictly inside local gitignored `<output_dir>/.env.sms`, generate a small stdlib adapter `<output_dir>/sms_adapter.py`, and run a balance/services smoke test before starting Wave 2–3.
+   - For a custom SMS provider: inspect official API docs, save key strictly inside local gitignored `<output_dir>/.env.sms`, generate `<output_dir>/sms_adapter.py`, and run a balance/services smoke test.
 3. **Google Sheets permission check (if Sheets tracking chosen):** Verify read + write access on the target tab before starting waves.
 4. **Prepare Brand Asset Pack inside `<output_dir>/` (only assets needed for selected platforms):**
    - **Visuals (exact platform dimensions, zero text clipping):**
@@ -143,55 +195,61 @@ Attach via Playwright MCP (`browser_navigate`, `browser_snapshot`, `browser_fill
 
 ---
 
-## Phase 3 — Execute Selected Platforms in 4 Priority Waves
+## Phase 3 — Execute Selected Platforms in 4 Priority Waves (With Clean Pause-and-Wait Handoffs)
 
-Consult [01-proven-platforms.md](./references/01-proven-platforms.md) for exact URLs, quirks, and post-signup actions. Skip any platform the user deselected in Phase 0.
+Consult [01-proven-platforms.md](./references/01-proven-platforms.md) for exact URLs, verification gates, and post-signup actions. Skip any platform the user deselected in Phase 0.
+
+### Standard Pause-and-Wait Handoff Rules During Execution
+Whenever a platform hits an action the user did NOT delegate directly to the agent, **do not fail and do not guess** — pause cleanly with a crisp action prompt and resume immediately once the user confirms:
+- **CAPTCHA / Turnstile / Arkose / PerimeterX:** Fill all fields first -> tell the user which browser tab is open -> wait for `"done"`.
+- **Manual Email OTP / Activation Link (if no IMAP):** Trigger the email -> ask the user to paste the code or click the activation link -> wait for their reply.
+- **User's Own Phone / SMS (if no SMS API):** Fill form up to phone step -> ask user to enter phone/OTP or paste the SMS code -> wait for confirmation.
+- **Website Tag / File Proof Without Site Access (`<meta>`, `rel="me"`, `/.well-known/`):** Give exact copy-paste tag/file + CMS instructions -> **wait for user `"deployed"` confirmation** -> verify live HTTP `200` -> click **Verify** on the platform.
+- **DNS Record Proof Without DNS Access (`DNS TXT` / `CNAME`):** Give exact `Type`, `Host`, `Value` -> **wait for user `"DNS added"` confirmation** -> verify live DNS resolution (`nslookup -type=TXT` / `dig TXT`) -> click **Verify** on the platform.
 
 ### Wave 1 — Zero-CAPTCHA / API & Auto-Email Batch (Run First)
-Execute selected Wave 1 platforms consecutively (`Telegra.ph`, `Pinterest Business`, `Substack`, `Medium`, `Quora`, `Notion`, `SpeakerDeck`, `Flickr`, `SoundCloud`, `Vocal.media`, optional Industry Directory).
+Execute selected Wave 1 platforms consecutively (`Telegra.ph`, `Pinterest Business`, `Substack`, `Medium`, `Quora`, `Notion`, `SpeakerDeck`, `Flickr`, `SoundCloud`, `Vocal.media`, optional Industry Directory). *(For Pinterest domain claim: deploy `<meta name="p:domain_verify">` directly if site access was granted, or run the Pause-and-Wait handoff if not.)*
 
-### Wave 2 — Real Chrome + 1-Click Human CAPTCHA (One Platform at a Time)
-For each selected Wave 2 platform (`Bluesky`, `Mastodon.social`, `Internet Archive`, `Dev.to`, `Hashnode`, `Note.com`, `Discord`, `LinkedIn`, `Crunchbase`): fill all non-CAPTCHA fields first -> tell the user the exact challenge waiting in Chrome -> wait for their confirmation -> finish verification & publishing before moving to the next platform.
+### Wave 2 — Real Chrome + 1-Click Human CAPTCHA & Domain Proofs (One Platform at a Time)
+Execute selected Wave 2 platforms one by one (`Bluesky`, `Mastodon.social`, `Internet Archive`, `Dev.to`, `Hashnode`, `Note.com`, `Discord`, `LinkedIn`, `Crunchbase`), applying the Pause-and-Wait handoff for each CAPTCHA and for Bluesky (`/.well-known/atproto-did` or `_atproto` DNS TXT) / Mastodon (`<link rel="me">`) domain verifications if site/DNS access was not provided.
 
 ### Wave 3 — White-Hat Web, SaaS & SMS-Verified Platforms (One Platform at a Time)
 Execute selected Wave 3 platforms (`Beehiiv`, `X (Twitter)`, `Reddit`, `Trustpilot`, `GitHub`, `Linktree`, `Product Hunt`, `IndieHackers`, `Tumblr`, `Qiita`, `Gravatar`, `Twitch`):
-- For SMS-gated platforms (`Beehiiv`, `Trustpilot`, optional `X`, `LinkedIn`, `Instagram`, etc.), use the user's chosen phone mode (`scripts/5sim_otp.py`, custom provider adapter, or user's own SIM). When using `5sim` or any SMS API, **always select the dedicated service product** (e.g., `beehiiv`, `linkedin`, `instagram`, `twitter`, `trustpilot`) for major networks and use `other` only for secondary platforms without a dedicated code.
+- For SMS-gated platforms (`Beehiiv`, `Trustpilot`, optional `X`, `LinkedIn`), use the user's chosen phone mode (`scripts/5sim_otp.py` with dedicated service slugs, custom SMS API adapter, or Pause-and-Wait for the user's own SIM).
+- For `GitHub` Organization verified badge (if requested), provide the `_github-challenge-<org>` `DNS TXT` value (or deploy automatically if DNS access was granted), wait for confirmation + DNS propagation, and click Verify.
 - For SSO-only platforms (`Product Hunt`, `IndieHackers`), pause cleanly for the user's 1-click Google/X/LinkedIn OAuth sign-in, then finish filling the product/maker profile.
-- For non-CDP platforms (`Gravatar`, `Twitch`), hand the user the exact signup URL + prepared bio/avatar/links to complete in a regular browser window.
+- For non-CDP platforms (`Gravatar`, `Twitch`), hand the user the exact signup URL + prepared bio/avatar/links to complete in a regular browser window and wait for their confirmation.
 
 ### Wave 4 — Major Consumer Social, Video & Local Platforms (User Device + Agent Launch Kit)
 For each selected Wave 4 platform (`Instagram`, `Facebook Page`, `Threads`, `TikTok`, `YouTube`, `Telegram Channel`, `Google Business Profile`, optional directories):
-- Guide the user through registration on their clean IP / mobile device / brand Google account (never try to force datacenter/VPN automation through Meta video-selfie or TikTok mobile walls).
-- Supply ready-to-paste bios, avatars, banners, links, and launch posts.
-- For **Telegram**, once the user creates `@<channel>` and adds a `@BotFather` bot as admin, test & run automated posting via Telegram Bot API.
+- Supply ready-to-paste bios, avatars, banners, links, launch posts, and any optional Meta/TikTok/GSC `DNS TXT` or `<meta>` domain verification strings.
+- Wait for the user to confirm completion on their device/account (and for **Telegram**, once `@<channel>` + `@BotFather` admin bot are ready, run automated posting via Telegram Bot API).
 - Collect every resulting live public URL and record it into `TRACKING.csv`, `SOCIAL_CREDENTIALS.md`, and `Organization.sameAs`.
 
 ---
 
 ## Phase 4 — Domain Ownership Proofs, `Organization.sameAs` & Live Verification
 
-Follow [02-domain-verification-and-schema.md](./references/02-domain-verification-and-schema.md) (if site repo/deploy access was granted in Phase 0; otherwise deliver exact copy-paste snippets for the user):
-1. Wire domain proofs for the platforms selected (using the CMS-specific instructions in `02-domain-verification-and-schema.md` for **WordPress**, **Joomla**, **Hugo**, or **Generic Webroot**):
-   - `/.well-known/atproto-did` (Bluesky — served at `https://yourdomain.com/.well-known/atproto-did`)
-   - `<meta name="p:domain_verify" content="..."/>` (Pinterest Business)
-   - `<link rel="me" href="https://mastodon.social/@handle" />` (Mastodon green badge)
-   - Optional DNS `TXT` domain verification for GitHub Organization / Google Search Console
-2. Update `Organization.sameAs` JSON-LD with **ONLY live, public, HTTP-200, non-moderated profile URLs** across all completed waves (including X, Instagram, Facebook, Threads, YouTube, TikTok, Telegram, LinkedIn, GitHub, Trustpilot, Bluesky, Mastodon, etc.).
-3. After deploy, verify production live:
+Follow [02-domain-verification-and-schema.md](./references/02-domain-verification-and-schema.md):
+1. Wire domain proofs for all selected platforms (`/.well-known/atproto-did` or `_atproto` DNS TXT for Bluesky, `<meta name="p:domain_verify">` or DNS TXT for Pinterest, `<link rel="me">` for Mastodon, optional DNS TXT for GitHub Org / Meta / GSC):
+   - **If Website/DNS access was granted:** apply and deploy automatically.
+   - **If Website/DNS access was NOT granted:** bundle all pending `<head>` tags, `Organization.sameAs` JSON-LD, and DNS TXT records into **one consolidated copy-paste deployment checklist** tailored to the user's CMS (**WordPress**, **Joomla**, **Hugo**, **Webflow/Shopify**, or **cPanel**), **pause, and wait for the user to confirm `"deployed on site"`** before running final verification.
+2. Ensure `Organization.sameAs` JSON-LD includes **ONLY live, public, HTTP-200, non-moderated profile URLs** across all completed waves.
+3. Once deployed (by agent or confirmed by user), run the live production verifier:
    ```bash
    python <skill_dir>/scripts/verify_live_profiles.py --site "https://yourdomain.com/" --check-sameas
    ```
 
 ---
 
-## Phase 5 — Final Sync & Handoff Report
+## Phase 5 — Final Sync, Scoreboard & One-Time Community Card
 
-1. Update every platform row in `TRACKING.csv` and/or the user's Google Sheet (`LIVE` vs `Skipped` vs `Pending user action`, with live URL and public handle — **zero secrets!**).
+1. Update every platform row in `TRACKING.csv` and/or the user's Google Sheet (`LIVE` vs `Skipped` vs `Pending user action`, with difficulty, verification status, live URL, and public handle — **zero secrets!**).
 2. Save all credentials, API tokens, DIDs, bot tokens, and permanent invites strictly inside local gitignored `<output_dir>/SOCIAL_CREDENTIALS.md`.
-3. If `5sim` was used, confirm `0` active orders and report exact spend & remaining balance.
+3. If `5sim` or a custom SMS gateway was used, confirm `0` active orders and report exact spend & remaining balance.
 4. Present a concise final scoreboard:
-   - Total LIVE accounts created vs. selected (broken down by Wave)
-   - Domain ownership proofs verified live (`HTTP 200`)
+   - Total LIVE accounts created vs. selected (broken down by Wave & Difficulty)
+   - Domain ownership proofs verified live (`HTTP 200` / `DNS TXT`)
    - Verified `Organization.sameAs` URL count
    - Clickable list of every live profile, article, PDF deck, and open dataset
 5. **One-Time Community Feedback & SEO Newsletter Card (Run Once After Scoreboard):**

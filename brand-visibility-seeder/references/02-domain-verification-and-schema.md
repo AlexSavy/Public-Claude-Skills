@@ -44,6 +44,27 @@ Wiring all three machine-verifiable domain proofs into your production website u
 
 ---
 
+### D. Common `DNS TXT` Domain Ownership Proofs & Pause-and-Wait Protocol
+
+Several platforms allow (or require) verifying domain ownership via a `DNS TXT` record at your domain registrar / Cloudflare:
+- **Bluesky (DNS method — works on any CMS including Shopify/Webflow):** Host `_atproto` -> Value `did=did:plc:<YOUR_DID>`
+- **Pinterest Business (DNS alternative to `<meta>` tag):** Host `@` -> Value `pinterest-site-verification=<TOKEN>`
+- **GitHub Organization (green "Verified" badge on `github.com/<org>`):** Host `_github-challenge-<org>` -> Value `<TOKEN>`
+- **Meta Business Suite (Facebook Page / Instagram domain verification):** Host `@` -> Value `facebook-domain-verification=<TOKEN>`
+- **TikTok Business / Google Search Console (speeds up YouTube & GBP trust):** Host `@` -> Value `tiktok-developers-site-verification=<TOKEN>` or `google-site-verification=<TOKEN>`
+
+**Execution Rule (Direct Access vs. Pause-and-Wait):**
+1. **If the user granted DNS/Website access:** Deploy the tag/file/`TXT` record directly.
+2. **If the user did NOT grant DNS/Website access:** Output a clear copy-paste block (`Record Type`, `Host/Name`, `Value`, and exact CMS/DNS instructions), **pause, and wait for the user to confirm `"added / deployed"`**.
+3. **Always verify live before clicking "Verify" on the platform** so premature clicks do not fail due to cache or DNS TTL propagation:
+   ```bash
+   # Check DNS TXT propagation publicly:
+   nslookup -type=TXT yourdomain.com 1.1.1.1
+   nslookup -type=TXT _atproto.yourdomain.com 1.1.1.1
+   ```
+
+---
+
 ## 2. `Organization.sameAs` JSON-LD Hygiene (Any CMS)
 
 Include **ONLY live, public, HTTP-200, non-moderated** profile URLs in `Organization.sameAs`:

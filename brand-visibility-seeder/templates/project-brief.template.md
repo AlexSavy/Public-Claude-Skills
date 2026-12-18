@@ -22,11 +22,11 @@
 - **Domain / DNS Access (for `DNS TXT` / `CNAME` domain checks):**
   `<Direct DNS API/Panel Access OR No Access — Pause & Wait for User Confirmation>`
 
-## 3. Email & Verification Extraction
-- **Registration Email:** `info@<yourdomain.com>`
-- **Email Status:** `<Ready / Needs domain mail setup first>`
-- **Approval Extraction Mode:** `<Auto-IMAP (.env.mail) / Mail CLI or MCP / Manual Pause-and-Wait>`
-- **Local `.env.mail` Path (gitignored):** `<path or None>`
+## 3. Email Discovery & Verification Extraction
+- **Chosen Registration Email:** `info@<yourdomain.com>` *(selected from VPS SSH discovery list or provided by user)*
+- **Email Status & MX Check:** `<Ready (MX verified) / Created on VPS / External MX>`
+- **Approval Extraction Mode:** `<VPS SSH Direct Maildir (.env.ssh) / Auto-IMAP (.env.mail) / Mail CLI or MCP / Manual Pause-and-Wait>`
+- **Local `.env.ssh` or `.env.mail` Path (gitignored):** `<path or None>`
 
 ## 4. Phone / SMS Strategy
 - **Phone / SMS Mode:** `<5sim API (.env.5sim) / Custom SMS API (.env.sms) / User's Own SIM (Pause & Wait) / Zero-SMS Mode>`

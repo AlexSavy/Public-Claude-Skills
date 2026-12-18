@@ -28,7 +28,7 @@ Portable, **CMS-agnostic** runbook (works in **Claude Code** and **Antigravity**
 ## Hard Safety & Compliance Rules (Non-Negotiable)
 
 1. **Zero CAPTCHA / anti-bot bypass:** NEVER click, solve, wait out, or bypass reCAPTCHA, hCaptcha, Cloudflare Turnstile, PerimeterX, Arkose, or Face Liveness. Fill every non-CAPTCHA field first, pause cleanly, and ask the user to complete the challenge in the visible browser window.
-2. **Zero secret leakage:** NEVER store passwords, API keys, IMAP credentials, DNS tokens, or 5sim tokens in shared trackers, Google Sheets, git commits, or chat logs. Keep all secrets strictly inside local gitignored files (`.env.mail`, `.env.5sim`, `.env.sms`, `SOCIAL_CREDENTIALS.md`, `telegraph_live.json`).
+2. **Zero secret leakage:** NEVER store passwords, API keys, IMAP credentials, SSH keys/IPs, DNS tokens, or 5sim tokens in shared trackers, Google Sheets, git commits, or chat logs. Keep all secrets strictly inside local gitignored files (`.env.mail`, `.env.ssh`, `.env.5sim`, `.env.sms`, `SOCIAL_CREDENTIALS.md`, `telegraph_live.json`).
 3. **Zero fake identity / payment data:** NEVER enter credit cards (always pick Free / Launch / no-CC-required plans) and NEVER invent fake phone numbers.
 4. **Respect Access Boundaries (Direct Access vs. Pause-and-Wait):** Whenever the user chooses NOT to provide direct access to their **website/CMS**, **domain DNS**, **email inbox**, or **phone/SMS**, NEVER attempt workarounds and NEVER skip domain verification silently — output the exact copy-paste record/tag/instruction, **pause that step, wait for the user to confirm `"done / ready"`**, verify propagation/HTTP live, and then continue.
 5. **SMS Gateway routing & budget discipline:**
@@ -78,12 +78,15 @@ Ask the user for:
    - **Domain / DNS Access (for `DNS TXT` / `CNAME` checks):**
      - **Option A (Direct DNS API / Panel Access):** Agent adds required `TXT`/`CNAME` records and verifies DNS propagation automatically.
      - **Option B (No DNS Access — User Action & Wait):** Agent provides exact `Type`, `Host`, and `Value` fields, **pauses, waits for the user to confirm `"DNS added"`**, verifies live DNS propagation (`nslookup` / `dig`), and then triggers verification.
-3. **Email & Auto-Approval Mode:**
-   - Registration email address (e.g., `info@yourdomain.com`) — ready to use, or needs setup first?
-   - How should verification codes & activation links be handled?
-     - **Option A (Recommended — Auto-IMAP):** User puts IMAP host/port/user/pass into local gitignored `.env.mail` (template: [env.mail.example](./templates/env.mail.example)) -> agent reads OTPs & links automatically via `scripts/check_inbox.py`.
-     - **Option B (Connected Mail CLI/MCP):** e.g., Gmail CLI or MCP server if configured.
-     - **Option C (No Mail Access — Pause & Wait):** Agent pauses after sending each confirmation email and **waits for the user to paste the OTP/link or confirm `"email verified"`**.
+3. **Email Discovery & Auto-Approval Mode:**
+   - How should the registration mailbox be selected and verification codes/links extracted?
+     - **Option A (VPS SSH Auto-Discovery & Direct Maildir Reading — Zero IMAP Password Needed!):** If the user provides SSH access to the VPS hosting the domain's mail (`--ssh user@host` / `~/.ssh/config` alias / local gitignored `.env.ssh` from [env.ssh.example](./templates/env.ssh.example)):
+       1. Immediately run `python <skill_dir>/scripts/vps_mail_ssh.py list --domain <yourdomain.com> --env <output_dir>/.env.ssh` to check live `DNS MX` routing and **discover all existing mailboxes & forwarders/aliases** on the server (supports Exim/Dovecot, Postfix/Dovecot, cPanel, Webuzo, HestiaCP, Plesk, CyberPanel, `/home/*/mail`, `/var/vmail`).
+       2. **Present the discovered emails as a numbered list so the user chooses which mailbox to register with** (e.g., `info@`, `hello@`, `pr@`, `support@`) — OR if none exist yet (and MX points to that VPS), offer to create a dedicated mailbox after user confirmation. *(If `vps_mail_ssh.py` warns that DNS MX points to external Google Workspace / Microsoft 365 / Cloudflare instead of the VPS, inform the user immediately and switch to Option B/C/D!)*
+       3. During Waves 1–3, extract all OTP codes and activation links **directly from the VPS Maildir over SSH** (`vps_mail_ssh.py read --domain <yourdomain.com> --mailbox <chosen_box> <keyword>`) in 1–2 seconds without needing an IMAP password or port 993.
+     - **Option B (Auto-IMAP):** User specifies the registration email (e.g., `info@yourdomain.com`) and puts IMAP host/port/user/pass into local gitignored `.env.mail` (template: [env.mail.example](./templates/env.mail.example)) -> agent reads OTPs & links automatically via `scripts/check_inbox.py`.
+     - **Option C (Connected Mail CLI/MCP):** e.g., Gmail CLI or MCP server if configured.
+     - **Option D (No Mail Access — Pause & Wait):** User tells which email address to enter on forms; agent pauses after sending each confirmation email and **waits for the user to paste the OTP/link or confirm `"email verified"`**.
 4. **Phone & SMS Verification Mode:**
    - **Option A (`5sim.net` API — built-in):** User puts API key in local gitignored `.env.5sim` ([env.5sim.example](./templates/env.5sim.example)) -> agent uses `scripts/5sim_otp.py` (**dedicated service numbers** for major socials; generic `other` **only** for secondary unlisted sites).
    - **Option B (Any Other SMS Gateway API — Bring Your Own Provider):** User names another SMS service (SMS-Activate, GrizzlySMS, DaisySMS, OnlineSim, TextVerified, etc.) and puts key in local gitignored `.env.sms` -> agent reads official API docs, builds a local adapter, and enforces targeted service codes + auto-refunds.
@@ -166,11 +169,17 @@ Offer quick presets:
 
 ## Phase 1 — Verify Prerequisites & Build Brand Asset Pack
 
-1. **Email smoke test (if Auto-IMAP chosen):**
-   ```bash
-   python <skill_dir>/scripts/check_inbox.py --env <output_dir>/.env.mail
-   ```
-   *(If Manual Email Relay was chosen, skip the IMAP check and note that email OTPs will use Pause-and-Wait.)*
+1. **Email smoke test:**
+   - **If VPS SSH Maildir mode chosen:**
+     ```bash
+     python <skill_dir>/scripts/vps_mail_ssh.py list --domain "<yourdomain.com>" --env <output_dir>/.env.ssh
+     python <skill_dir>/scripts/vps_mail_ssh.py read --domain "<yourdomain.com>" --mailbox "<chosen_mailbox>" --last 5 --env <output_dir>/.env.ssh
+     ```
+   - **If Auto-IMAP mode chosen:**
+     ```bash
+     python <skill_dir>/scripts/check_inbox.py --env <output_dir>/.env.mail
+     ```
+   - *(If Manual Email Relay was chosen, skip the inbox probe and note that email OTPs will use Pause-and-Wait.)*
 2. **SMS gateway smoke test (if SMS API chosen):**
    - For `5sim`:
      ```bash

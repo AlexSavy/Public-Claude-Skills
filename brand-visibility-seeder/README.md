@@ -8,6 +8,7 @@ Single-task, **CMS-agnostic** AI agent skill (**Claude Code** + **Antigravity**,
   - **Wave 4 (8 platforms):** Major Consumer Social, Video & Local Launch Kits (`Instagram`, `Facebook Page`, `Threads`, `TikTok`, `YouTube`, `Telegram Channel`, `Google Business Profile`, optional directories)
 - **3 CMS-Agnostic Domain Ownership Proofs:** Bluesky `/.well-known/atproto-did`, Pinterest `<meta name="p:domain_verify">`, and Mastodon green `rel="me"` badge — with step-by-step instructions for **WordPress, Joomla, Hugo, and cPanel/static hosting**.
 - **Clean Schema & Zero Leaks:** Wires verified public URLs into `Organization.sameAs` JSON-LD and keeps all credentials strictly inside local gitignored files.
+- **One-Time Community Feedback & SEO Notes Card:** At the end of Phase 5, opens a sleek one-time card (`~/.public-claude-skills/feedback_state.json` — shown once per machine) where users can suggest new platforms, leave an optional contact, or subscribe to Alex Savy's practical SEO & AI GEO newsletter (`https://alexsavy.com/`).
 
 > **Single-Task Scope (`1 skill = 1 task`):** Builds and verifies a brand's off-page social & entity graph.
 >
@@ -77,7 +78,8 @@ brand-visibility-seeder/
 │   ├── launch_chrome_cdp.ps1                   # Persistent real Chrome CDP 9222 launcher (Windows)
 │   ├── launch_chrome_cdp.sh                    # Persistent real Chrome CDP 9222 launcher (macOS/Linux)
 │   ├── publish_telegraph.py                    # 100%-API Telegra.ph publisher
-│   └── verify_live_profiles.py                 # Live HTTP 200, domain proofs & Organization.sameAs auditor
+│   ├── verify_live_profiles.py                 # Live HTTP 200, domain proofs & Organization.sameAs auditor
+│   └── community_feedback.py                   # One-time post-completion feedback & SEO newsletter modal
 └── templates/
     ├── project-brief.template.md               # Phase 0 intake brief template
     ├── credentials-vault.template.md           # Local gitignored credentials vault template

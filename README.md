@@ -18,7 +18,18 @@ Every skill in this repository follows four core principles:
 
 ---
 
-## Quick Installation
+## One-Click Launch in Claude Code (Copy & Paste)
+
+Start **Claude Code** (claude --chrome in your terminal or the VS Code Claude Code extension), then copy and paste the prompt for the skill you want — no placeholders to edit upfront (the agent installs the skill, checks your setup, and asks for your website URL interactively):
+
+### Launch rand-visibility-seeder
+```text
+Clone https://github.com/AlexSavy/Public-Claude-Skills (if not already cloned), copy the brand-visibility-seeder folder into my local ~/.claude/skills/brand-visibility-seeder directory, and run the brand-visibility-seeder workflow. Start with the environment check, then ask me for my website URL, access preferences, and which platforms I want to register.
+```
+
+---
+
+## Manual CLI Installation
 
 Clone the repository once, then copy whichever individual skill folder you need:
 

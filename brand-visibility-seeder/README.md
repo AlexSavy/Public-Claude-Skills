@@ -19,7 +19,23 @@ Single-task, **CMS-agnostic** AI agent skill (**Claude Code** + **Antigravity**,
 
 ---
 
-## Installation
+## Quick Start (Copy & Paste Directly into Claude Code)
+
+No need to edit placeholders first — paste either prompt below directly into **Claude Code** (`claude --chrome` in your terminal or the VS Code Claude Code extension), and provide your target website URL during the interactive intake:
+
+### Option A — 1-Prompt Install + Launch (Fresh Machine)
+```text
+Clone https://github.com/AlexSavy/Public-Claude-Skills (if not already cloned), copy the brand-visibility-seeder folder into my local ~/.claude/skills/brand-visibility-seeder directory, and run the brand-visibility-seeder workflow. Start with the environment check, then ask me for my website URL, access preferences, and which platforms I want to register.
+```
+
+### Option B — Launch When Already Installed
+```text
+Run the brand-visibility-seeder skill. Start with the environment check and intake interview — ask me for my target website URL, access preferences, and let me choose which platforms to register.
+```
+
+---
+
+## Manual CLI Installation
 
 ### Claude Code (CLI / VS Code)
 - **Windows (PowerShell):**
@@ -67,14 +83,6 @@ Ensure **Playwright MCP** is connected to real Google Chrome on `http://127.0.0.
   - **Standard Auto-IMAP (`scripts/check_inbox.py`):** Copy `templates/env.mail.example` to `.env.mail` inside your local output folder (never commit `.env.*`).
 - **Optional (SMS gateway):** Built-in `5sim.net` support (`templates/env.5sim.example` -> `.env.5sim`, enforcing dedicated service numbers for major networks), or bring any other SMS provider API via local gitignored `.env.sms`.
 - **Optional (Google Sheets tracking):** Any configured Google Sheets MCP or `gsheets` CLI with Editor access. Without it, the skill tracks everything locally in `TRACKING.csv`.
-
----
-
-## Quick Start (English Prompt)
-
-```text
-Run the brand-visibility-seeder skill for my brand on https://example.com (CMS: WordPress). Start with the English intake interview and let me choose which platforms to register.
-```
 
 ---
 

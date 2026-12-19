@@ -62,7 +62,12 @@ Before creating project files, calling APIs, or opening external sites, run **St
 
 ### Step 0.1 — Collect Brand Sources & Access / Handoff Modes
 
-Ask the user for:
+> **Natural Flow When No Website URL Was Provided Upfront:**
+> Users frequently launch this skill with a generic prompt copied straight from GitHub (without a URL in the first message).
+> - **If no target website URL was given yet:** Show the **Step 0.0 Configuration Summary**, then ask concisely for their **target website URL** (plus their preferred access modes below: Site/DNS, VPS SSH or IMAP email, Phone/SMS, and tracking).
+> - **As soon as the user provides the website URL:** Automatically inspect the live site (run `python <skill_dir>/scripts/verify_live_profiles.py --site "<URL>"` and fetch/read the homepage) to **auto-detect** the Brand Name, CMS (WordPress / Joomla / Hugo / Webflow / Shopify / Static), vertical, visible contact email, founder/author name, and any existing social links or `Organization.sameAs` entries — then present your auto-detected summary for quick confirmation alongside the **Step 0.2 40-Platform Picker** so the user never has to type obvious facts twice!
+
+Collect / confirm with the user:
 
 1. **Brand, CMS & Information Sources:**
    - Brand / project name, preferred `@handle`, and production website URL (`https://...`)

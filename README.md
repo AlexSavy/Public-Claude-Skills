@@ -15,16 +15,22 @@ Every skill in this repository follows four core principles:
 | Skill Folder | Single Task | CMS Compatibility | Guide |
 | :--- | :--- | :--- | :--- |
 | [`brand-visibility-seeder/`](./brand-visibility-seeder/) | Build a verified off-page brand entity graph across up to 40 selectable platforms + domain ownership proofs + `Organization.sameAs` JSON-LD | WordPress, Joomla, Hugo, Webflow, Shopify, cPanel/Static | [README](./brand-visibility-seeder/README.md) |
+| [`site-error-auditor/`](./site-error-auditor/) | 100% Read-Only 13-section (106-check) website error, Anti-AI (em-dash, formatting, burstiness, visual AI-slop), SEO/index, cannibalization, EXIF/C2PA, server/mail & PageSpeed auditor producing a chat summary + Markdown owner/developer remediation guides | WordPress, Joomla, Hugo, Webflow, Shopify, Next.js, Static | [README](./site-error-auditor/README.md) |
 
 ---
 
 ## One-Click Launch in Claude Code (Copy & Paste)
 
-Start **Claude Code** (claude --chrome in your terminal or the VS Code Claude Code extension), then copy and paste the prompt for the skill you want — no placeholders to edit upfront (the agent installs the skill, checks your setup, and asks for your website URL interactively):
+Start **Claude Code** (`claude --chrome` in your terminal or the VS Code Claude Code extension), then copy and paste the prompt for the skill you want — no placeholders to edit upfront (the agent installs the skill, checks your setup, and asks for your website URL interactively):
 
-### Launch rand-visibility-seeder
+### Launch `brand-visibility-seeder`
 ```text
 Clone https://github.com/AlexSavy/Public-Claude-Skills (if not already cloned), copy the brand-visibility-seeder folder into my local ~/.claude/skills/brand-visibility-seeder directory, and run the brand-visibility-seeder workflow. Start with the environment check, then ask me for my website URL, access preferences, and which platforms I want to register.
+```
+
+### Launch `site-error-auditor`
+```text
+Clone https://github.com/AlexSavy/Public-Claude-Skills (if not already cloned), copy the site-error-auditor folder into my local ~/.claude/skills/site-error-auditor directory, and run the site-error-auditor workflow. Start with the environment check, then ask me for the website URL I want to audit.
 ```
 
 ---

@@ -12,9 +12,16 @@ TRACKING.csv
 *.p12
 *.pfx
 
-# Local generated brand packs & Chrome profiles
+# Local generated brand packs, site audit outputs & Chrome profiles
 social_pack_*/
 .brand_seeder_chrome/
+audits/
+audit_output/
+AUDIT_REPORT_*.md
+FIX_SPEC_*.md
+TZ_FIXES_*.md
+audit_data_*.json
+_vp_tmp_*.json
 
 # Python / OS artifacts
 __pycache__/

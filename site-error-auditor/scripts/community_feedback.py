@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-One-time post-completion Newsletter Opt-In & Review/Feedback modal for Public-Claude-Skills.
+One-time post-completion Newsletter Opt-In & GitHub Review modal for Public-Claude-Skills.
 Pure Python 3 standard library — works on Windows, macOS, and Linux.
 
 Behavior:
@@ -8,9 +8,13 @@ Behavior:
   - Once shown, submitted, or dismissed, exits immediately in 0ms on all subsequent runs
     (never nags the user again when re-running the skill).
   - Opens a clean local browser modal styled after alexsavy.com with ONE unified form:
-      1) Interactive 1-5 star rating + Review / Feedback box (delivered to Alex's inbox
-         via a write-only public email webhook such as FormSubmit / Web3Forms / Formspree /
-         Google Apps Script / Cloudflare Worker — zero SMTP credentials in the public repo)
+      1) Interactive 1-5 star rating + Review / Feedback box posted directly to Alex Savy's
+         GitHub repository (AlexSavy/Public-Claude-Skills/issues, label: feedback):
+           - Automatically created via the user's authenticated `gh` CLI if available (zero
+             secrets stored in this repo; email is kept strictly private and NEVER posted
+             to GitHub!)
+           - Falls back cleanly to a 1-click prefilled GitHub Issue link when `gh` CLI is
+             not installed/logged in
       2) Explicit opt-in checkbox to subscribe to Alex Savy's practical SEO, AI SEO/GEO
          & Reddit Newsletter (submits directly to Alex's public Kit form 10082278)
   - Use --reset to clear the one-time marker (helpful before recording demos) or --force to preview anytime.
@@ -30,6 +34,8 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
+import subprocess
 import threading
 import urllib.parse
 import urllib.request
@@ -38,13 +44,13 @@ import webbrowser
 STATE_DIR = Path.home() / ".public-claude-skills"
 STATE_FILE = STATE_DIR / "feedback_state.json"
 
+GITHUB_REPO = "AlexSavy/Public-Claude-Skills"
+GITHUB_LABEL = "feedback"
+
 # Alex Savy's official public Kit newsletter form endpoint (double opt-in, zero secrets).
 KIT_SUBSCRIBE_URL = "https://app.kit.com/forms/10082278/subscriptions"
 
-# Public write-only email-forwarding endpoint (e.g., FormSubmit ajax hash URL, Web3Forms,
-# Formspree, Google Apps Script, Cloudflare Worker, or Make/n8n webhook) that emails reviews
-# directly to Alex's inbox without storing any SMTP password or API secret in the public repo.
-# Can also be supplied at runtime via PUBLIC_SKILLS_FEEDBACK_WEBHOOK env var or --webhook flag.
+# Optional extra write-only email-forwarding webhook (env PUBLIC_SKILLS_FEEDBACK_WEBHOOK or --webhook).
 DEFAULT_FEEDBACK_WEBHOOK = ""
 
 EMAIL_RX = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -89,26 +95,67 @@ def subscribe_kit_newsletter(email: str, name: str = "") -> bool:
         return False
 
 
+def post_github_issue_via_gh(skill: str, rating: int, name: str, comment: str) -> str:
+    """Create a labeled review Issue on AlexSavy/Public-Claude-Skills via user's local `gh` CLI.
+
+    Privacy guarantee: Never includes the user's private email or audited client domain.
+    Returns the created GitHub Issue URL on success, or empty string if `gh` is unavailable.
+    """
+    gh_bin = shutil.which("gh")
+    if not gh_bin:
+        return ""
+    stars_str = f"{'★' * rating}{'☆' * (5 - rating)} ({rating}/5)" if rating else "Unrated"
+    title = f"[Review{' ' + str(rating) + '/5' if rating else ''}] {skill}"
+    body_lines = [
+        f"**Skill:** `{skill}`",
+        f"**Rating:** {stars_str}",
+    ]
+    if name:
+        body_lines.append(f"**From:** {name}")
+    body_lines.extend([
+        "",
+        "### Review / Feedback",
+        comment or "(Star rating only)",
+    ])
+    body_text = "\n".join(body_lines)
+
+    for cmd in (
+        [gh_bin, "issue", "create", "--repo", GITHUB_REPO, "--label", GITHUB_LABEL, "--title", title, "--body", body_text],
+        [gh_bin, "issue", "create", "--repo", GITHUB_REPO, "--title", title, "--body", body_text],
+    ):
+        try:
+            proc = subprocess.run(
+                cmd,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=20,
+            )
+            if proc.returncode == 0:
+                out = (proc.stdout or "").strip().splitlines()
+                for line in reversed(out):
+                    if line.strip().startswith("https://github.com/"):
+                        return line.strip()
+                return f"https://github.com/{GITHUB_REPO}/issues"
+        except Exception:
+            break
+    return ""
+
+
 def post_feedback_email_webhook(webhook_url: str, payload: dict) -> bool:
-    """Send review/feedback payload to a public write-only email forwarding webhook."""
+    """Optional write-only email-forwarding webhook fallback."""
     if not webhook_url:
         return False
     try:
-        # FormSubmit.co ajax endpoints expect _subject / _template fields alongside payload
-        enriched = dict(payload)
-        if "formsubmit.co" in webhook_url.lower():
-            stars = f"{payload.get('rating')}/5" if payload.get("rating") else "unrated"
-            enriched["_subject"] = f"[Public Claude Skills] Review ({stars}) — {payload.get('skill', 'skill')}"
-            enriched["_template"] = "table"
-            enriched["_captcha"] = "false"
-        body = json.dumps(enriched, ensure_ascii=False).encode("utf-8")
+        body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         req = urllib.request.Request(
             webhook_url,
             data=body,
             headers={
                 "Content-Type": "application/json; charset=utf-8",
                 "Accept": "application/json",
-                "User-Agent": "PublicClaudeSkills-Feedback/1.1",
+                "User-Agent": "PublicClaudeSkills-Feedback/1.2",
             },
             method="POST",
         )
@@ -118,13 +165,17 @@ def post_feedback_email_webhook(webhook_url: str, payload: dict) -> bool:
         return False
 
 
-def build_html(skill: str, domain: str, has_webhook: bool) -> str:
+def build_html(skill: str, domain: str, gh_ready: bool) -> str:
     domain_badge = f" &middot; {domain}" if domain else ""
-    webhook_flag = "true" if has_webhook else "false"
     hero_title = (
         "Your Website Audit Is Complete!"
         if "audit" in skill.lower()
         else "Your Skill Run Is Complete!"
+    )
+    gh_hint = (
+        "Posted directly to Alex&rsquo;s GitHub Issues (your email stays strictly private)."
+        if gh_ready
+        else "Opens a 1-click prefilled GitHub Issue on Alex&rsquo;s repo (your email stays strictly private)."
     )
     return f"""<!DOCTYPE html>
 <html lang="en">
@@ -224,6 +275,12 @@ def build_html(skill: str, domain: str, has_webhook: bool) -> str:
       color: var(--ink);
       margin-bottom: 5px;
     }}
+    .field-hint {{
+      display: block;
+      font-size: 11.5px;
+      color: var(--muted);
+      margin: -9px 0 12px;
+    }}
     input[type="text"], input[type="email"], textarea {{
       width: 100%;
       font-family: inherit;
@@ -241,7 +298,7 @@ def build_html(skill: str, domain: str, has_webhook: bool) -> str:
       border-color: var(--navy);
       box-shadow: 0 0 0 3px rgba(0, 41, 107, 0.12);
     }}
-    textarea {{ min-height: 88px; resize: vertical; margin-bottom: 12px; }}
+    textarea {{ min-height: 86px; resize: vertical; margin-bottom: 12px; }}
     .rating-wrap {{
       display: flex;
       align-items: center;
@@ -337,6 +394,8 @@ def build_html(skill: str, domain: str, has_webhook: bool) -> str:
       padding: 12px 22px;
       border-radius: 10px;
       transition: background 0.15s ease, transform 0.1s ease;
+      text-decoration: none;
+      display: inline-block;
     }}
     .btn-primary:hover {{ background: var(--gold-hover); }}
     .btn-primary:active {{ transform: translateY(1px); }}
@@ -352,6 +411,8 @@ def build_html(skill: str, domain: str, has_webhook: bool) -> str:
       cursor: pointer;
       padding: 9px 10px;
       border-radius: 8px;
+      text-decoration: none;
+      display: inline-block;
     }}
     .btn-ghost:hover {{ background: #f1f4f9; color: var(--ink); }}
     .done-box {{
@@ -392,7 +453,7 @@ def build_html(skill: str, domain: str, has_webhook: bool) -> str:
     <div class="hero">
       <div class="pill">&#10003; {skill}{domain_badge} &middot; Shown Once Only</div>
       <h1>{hero_title}</h1>
-      <p>Leave a quick review for Alex Savy and optionally subscribe to his tested SEO &amp; AI GEO notes &mdash; this prompt appears <strong>only once</strong> on this machine.</p>
+      <p>Leave a quick review on Alex&rsquo;s GitHub and optionally subscribe to his tested SEO &amp; AI GEO newsletter &mdash; this prompt appears <strong>only once</strong> on this machine.</p>
     </div>
 
     <div class="body" id="mainView">
@@ -408,16 +469,17 @@ def build_html(skill: str, domain: str, has_webhook: bool) -> str:
           </div>
         </div>
 
-        <label class="field-label" for="commentInput">Your Review / Feedback for Alex (optional)</label>
+        <label class="field-label" for="commentInput">Your Review / Feature Request for Alex (optional)</label>
         <textarea id="commentInput" name="comment" placeholder="What worked well? Any new audit checks, Anti-AI rules, or CMS fixes you want added next?"></textarea>
+        <span class="field-hint">{gh_hint}</span>
 
         <div class="row-2">
           <div>
-            <label class="field-label" for="nameInput">Name / Handle (optional)</label>
+            <label class="field-label" for="nameInput">Name / GitHub Handle (optional)</label>
             <input id="nameInput" name="name" type="text" placeholder="Alex / @yourhandle" />
           </div>
           <div>
-            <label class="field-label" for="emailInput">Email Address</label>
+            <label class="field-label" for="emailInput">Email (for newsletter only)</label>
             <input id="emailInput" name="email" type="email" placeholder="you@company.com" />
           </div>
         </div>
@@ -443,22 +505,22 @@ def build_html(skill: str, domain: str, has_webhook: bool) -> str:
       <div class="done-badge">&#10003; Done &mdash; Will Not Show Again</div>
       <h2 id="doneTitle">Thank You!</h2>
       <p id="doneMsg">Your response has been saved. You can safely close this browser tab now.</p>
-      <div id="fallbackActions" style="display:none; margin-bottom: 14px;">
-        <a id="contactPageLink" class="btn-primary" style="text-decoration:none; display:inline-block; margin: 4px;" target="_blank" rel="noopener" href="https://alexsavy.com/contact/">Send Privately to Alex (alexsavy.com/contact) &rarr;</a>
-        <a id="ghIssueLink" class="btn-ghost" style="text-decoration:none; display:inline-block; border:1px solid #d5dce8; margin: 4px;" target="_blank" rel="noopener" href="#">Post on GitHub Issues</a>
+      <div id="doneActions" style="display:none; margin-bottom: 14px;">
+        <a id="primaryLink" class="btn-primary" style="margin: 4px;" target="_blank" rel="noopener" href="#">View on GitHub &rarr;</a>
+        <a id="secondaryLink" class="btn-ghost" style="border:1px solid #d5dce8; margin: 4px; display:none;" target="_blank" rel="noopener" href="https://alexsavy.com/contact/">Send Privately via alexsavy.com/contact</a>
       </div>
     </div>
 
     <div class="foot">
       <span>Shown strictly once per machine &middot; Zero background tracking</span>
-      <span><a href="https://alexsavy.com/" target="_blank" rel="noopener">alexsavy.com</a> &middot; <a href="https://github.com/AlexSavy/Public-Claude-Skills" target="_blank" rel="noopener">GitHub</a></span>
+      <span><a href="https://alexsavy.com/" target="_blank" rel="noopener">alexsavy.com</a> &middot; <a href="https://github.com/{GITHUB_REPO}" target="_blank" rel="noopener">GitHub</a></span>
     </div>
   </div>
 
   <script>
-    const HAS_WEBHOOK = {webhook_flag};
     const SKILL_NAME = {json.dumps(skill)};
-    const DOMAIN_NAME = {json.dumps(domain)};
+    const GITHUB_REPO = {json.dumps(GITHUB_REPO)};
+    const GITHUB_LABEL = {json.dumps(GITHUB_LABEL)};
     let selectedRating = 0;
 
     // Immediately record one-time display on render so closing the tab never re-nags the user.
@@ -477,18 +539,20 @@ def build_html(skill: str, domain: str, has_webhook: bool) -> str:
       }});
     }});
 
-    function showDone(title, msg, ghHref, copiedText) {{
+    function showDone(title, msg, primaryHref, primaryLabel, showPrivateFallback) {{
       document.getElementById('mainView').style.display = 'none';
       const dv = document.getElementById('doneView');
       dv.style.display = 'block';
       document.getElementById('doneTitle').textContent = title;
       document.getElementById('doneMsg').textContent = msg;
-      if (ghHref) {{
-        document.getElementById('fallbackActions').style.display = 'block';
-        document.getElementById('ghIssueLink').href = ghHref;
-      }}
-      if (copiedText && navigator.clipboard && navigator.clipboard.writeText) {{
-        navigator.clipboard.writeText(copiedText).catch(() => {{}});
+      if (primaryHref) {{
+        document.getElementById('doneActions').style.display = 'block';
+        const pl = document.getElementById('primaryLink');
+        pl.href = primaryHref;
+        pl.textContent = primaryLabel || 'Open on GitHub';
+        if (showPrivateFallback) {{
+          document.getElementById('secondaryLink').style.display = 'inline-block';
+        }}
       }}
     }}
 
@@ -509,7 +573,7 @@ def build_html(skill: str, domain: str, has_webhook: bool) -> str:
         return;
       }}
 
-      if (!newsletterOptIn && !comment && !selectedRating && !email) {{
+      if (!newsletterOptIn && !comment && !selectedRating) {{
         fetch('/dismiss', {{ method: 'POST' }}).catch(() => {{}});
         showDone('All Set!', 'Thanks for using Public Claude Skills. You can close this tab.');
         return;
@@ -519,7 +583,7 @@ def build_html(skill: str, domain: str, has_webhook: bool) -> str:
       btn.disabled = true;
       btn.textContent = 'Sending...';
 
-      let result = {{ newsletter_subscribed: false, feedback_emailed: false }};
+      let result = {{ newsletter_subscribed: false, github_issue_url: '', webhook_delivered: false }};
       try {{
         const res = await fetch('/submit', {{
           method: 'POST',
@@ -544,36 +608,31 @@ def build_html(skill: str, domain: str, has_webhook: bool) -> str:
             : 'Please complete your newsletter opt-in directly on alexsavy.com.'
         );
       }}
-      if (hasFeedback && result.feedback_emailed) {{
-        parts.push('Your review has been sent directly to Alex\\u2019s email!');
-      }}
 
-      if (!hasFeedback || result.feedback_emailed) {{
+      if (hasFeedback && result.github_issue_url) {{
+        parts.push('Your review was posted directly to Alex\\u2019s GitHub Issues (GitHub notifies Alex automatically).');
+        showDone('Thank You!', parts.join(' '), result.github_issue_url, 'View Your Review on GitHub \\u2192', false);
+        fetch('/shutdown', {{ method: 'POST' }}).catch(() => {{}});
+      }} else if (!hasFeedback || result.webhook_delivered) {{
         showDone('Thank You!', parts.join(' ') || 'Thanks for using Public Claude Skills. You can close this tab.');
         fetch('/shutdown', {{ method: 'POST' }}).catch(() => {{}});
       }} else {{
-        const lines = [
-          'Skill: ' + SKILL_NAME + (DOMAIN_NAME ? ' (' + DOMAIN_NAME + ')' : ''),
-          'Rating: ' + (selectedRating ? selectedRating + '/5' : 'not rated'),
-          'From: ' + ([name, email].filter(Boolean).join(' / ') || 'anonymous'),
-          'Newsletter opt-in: ' + (newsletterOptIn ? 'Yes' : 'No'),
-          '',
-          'Review / Feedback:',
-          comment || '(no comment)'
-        ].join('\\n');
-        const subj = encodeURIComponent('Skill Review: ' + SKILL_NAME);
+        const starsText = selectedRating ? ('\\u2605'.repeat(selectedRating) + '\\u2606'.repeat(5 - selectedRating) + ' (' + selectedRating + '/5)') : 'Unrated';
+        const subj = encodeURIComponent('[Review' + (selectedRating ? ' ' + selectedRating + '/5' : '') + '] ' + SKILL_NAME);
         const ghBody = encodeURIComponent(
           '**Skill:** `' + SKILL_NAME + '`' +
-          (selectedRating ? '\\n**Rating:** ' + selectedRating + '/5' : '') +
-          (comment ? '\\n\\n**Review / Feedback:**\\n' + comment : '')
+          '\\n**Rating:** ' + starsText +
+          (name ? '\\n**From:** ' + name : '') +
+          '\\n\\n### Review / Feedback\\n' + (comment || '(Star rating only)')
         );
-        const ghHref = 'https://github.com/AlexSavy/Public-Claude-Skills/issues/new?title=' + subj + '&body=' + ghBody;
+        const ghHref = 'https://github.com/' + GITHUB_REPO + '/issues/new?labels=' + encodeURIComponent(GITHUB_LABEL) + '&title=' + subj + '&body=' + ghBody;
         showDone(
-          newsletterOptIn && result.newsletter_subscribed ? 'Subscribed! Review Copied' : 'Review Copied to Clipboard',
+          newsletterOptIn && result.newsletter_subscribed ? 'Subscribed! Finish Posting Review on GitHub' : '1 Click to Post Review on Alex\\u2019s GitHub',
           (parts.length ? parts.join(' ') + ' ' : '') +
-          'Your review was copied to your clipboard — click below to send it directly to Alex via alexsavy.com/contact or post on GitHub:',
+          'Click the button below to submit your prefilled review straight to Alex\\u2019s GitHub repo (your email is NOT included):',
           ghHref,
-          lines
+          'Post Review on Alex\\u2019s GitHub \\u2192',
+          true
         );
         fetch('/shutdown', {{ method: 'POST' }}).catch(() => {{}});
       }}
@@ -590,10 +649,10 @@ def build_html(skill: str, domain: str, has_webhook: bool) -> str:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="One-time post-completion newsletter opt-in & review modal.")
+    parser = argparse.ArgumentParser(description="One-time post-completion newsletter opt-in & GitHub review modal.")
     parser.add_argument("--skill", default="site-error-auditor", help="Skill identifier")
     parser.add_argument("--domain", default="", help="Optional audited domain for this run")
-    parser.add_argument("--webhook", default="", help="Optional write-only email-forwarding webhook URL")
+    parser.add_argument("--webhook", default="", help="Optional extra write-only webhook URL")
     parser.add_argument("--timeout", type=int, default=120, help="Max seconds to keep local modal server alive (default: 120)")
     parser.add_argument("--force", action="store_true", help="Show modal even if already shown once on this machine")
     parser.add_argument("--reset", action="store_true", help="Clear the one-time marker on this machine and exit")
@@ -612,7 +671,7 @@ def main() -> int:
 
     # Strictly once per machine (and per skill) — never nags on repeat runs.
     if not args.force and (state.get("_once_per_machine") or state.get(args.skill)):
-        print(f"[community_feedback] One-time prompt already shown on this machine — skipping.")
+        print("[community_feedback] One-time prompt already shown on this machine — skipping.")
         return 0
 
     webhook_url = (
@@ -620,7 +679,8 @@ def main() -> int:
         or os.environ.get("PUBLIC_SKILLS_FEEDBACK_WEBHOOK", "").strip()
         or DEFAULT_FEEDBACK_WEBHOOK
     )
-    html_bytes = build_html(args.skill, args.domain, bool(webhook_url)).encode("utf-8")
+    gh_ready = bool(shutil.which("gh"))
+    html_bytes = build_html(args.skill, args.domain, gh_ready).encode("utf-8")
     done_event = threading.Event()
 
     def record_once(status: str, extra: dict | None = None) -> None:
@@ -692,31 +752,40 @@ def main() -> int:
 
                 newsletter_ok = subscribe_kit_newsletter(email, name) if (opt_in and email) else False
                 has_feedback = bool(comment or rating)
-                payload = {
-                    "skill": args.skill,
-                    "domain": args.domain,
-                    "name": name,
-                    "email": email,
-                    "rating": rating,
-                    "newsletter_opt_in": opt_in,
-                    "newsletter_subscribed": newsletter_ok,
-                    "feedback": comment,
-                    "submitted_at": datetime.now(timezone.utc).isoformat(),
-                }
-                feedback_ok = post_feedback_email_webhook(webhook_url, payload) if has_feedback else False
+
+                gh_issue_url = ""
+                if has_feedback:
+                    gh_issue_url = post_github_issue_via_gh(args.skill, rating, name, comment)
+
+                webhook_ok = False
+                if has_feedback and webhook_url:
+                    payload = {
+                        "skill": args.skill,
+                        "name": name,
+                        "email": email,
+                        "rating": rating,
+                        "newsletter_opt_in": opt_in,
+                        "feedback": comment,
+                        "github_issue_url": gh_issue_url,
+                        "submitted_at": datetime.now(timezone.utc).isoformat(),
+                    }
+                    webhook_ok = post_feedback_email_webhook(webhook_url, payload)
+
                 record_once(
                     "submitted",
                     {
                         "rating": rating,
                         "newsletter_opt_in": opt_in,
                         "newsletter_subscribed": newsletter_ok,
-                        "feedback_emailed": feedback_ok,
+                        "github_issue_url": gh_issue_url,
+                        "webhook_delivered": webhook_ok,
                     },
                 )
                 self._send_json({
                     "ok": True,
                     "newsletter_subscribed": newsletter_ok,
-                    "feedback_emailed": feedback_ok,
+                    "github_issue_url": gh_issue_url,
+                    "webhook_delivered": webhook_ok,
                 })
                 return
 
@@ -746,7 +815,7 @@ def main() -> int:
         record_once("cli_shown")
         print("\n--- One-Time Note (Public Claude Skills) ---")
         print("Subscribe to Alex Savy's tested SEO, AI SEO/GEO & Reddit notes: https://alexsavy.com/")
-        print("Leave a review or feature request: https://alexsavy.com/contact/ or https://github.com/AlexSavy/Public-Claude-Skills/issues")
+        print(f"Leave a review or feature request on GitHub: https://github.com/{GITHUB_REPO}/issues/new?labels={GITHUB_LABEL}")
 
     server.shutdown()
     server.server_close()

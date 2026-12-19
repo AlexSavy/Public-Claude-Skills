@@ -73,6 +73,11 @@ def post_webhook(webhook_url: str, payload: dict) -> bool:
 def build_html(skill: str, domain: str, has_webhook: bool) -> str:
     domain_badge = f" · {domain}" if domain else ""
     webhook_flag = "true" if has_webhook else "false"
+    hero_title = (
+        "Your Website Audit Is Complete!"
+        if "audit" in skill.lower()
+        else "Your Brand Visibility Run Is Complete!"
+    )
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -314,8 +319,8 @@ def build_html(skill: str, domain: str, has_webhook: bool) -> str:
   <div class="modal">
     <div class="hero">
       <div class="pill">&#10003; {skill}{domain_badge} &middot; One-Time Prompt</div>
-      <h1>Your Brand Visibility Run Is Complete!</h1>
-      <p>Thanks for using <strong>Public Claude Skills</strong>. Stay updated on practical SEO &amp; AI visibility tactics or leave your contact &amp; feature requests below (shown once per machine).</p>
+      <h1>{hero_title}</h1>
+      <p>Thanks for using <strong>Public Claude Skills</strong>. Subscribe to Alex Savy&rsquo;s practical SEO &amp; AI visibility notes or share feedback &amp; feature requests below (shown once per machine).</p>
     </div>
 
     <div class="body" id="mainView">
@@ -338,11 +343,11 @@ def build_html(skill: str, domain: str, has_webhook: bool) -> str:
           <h2>2. Share Your Contact or Suggest an Improvement</h2>
           <span class="tag">Optional</span>
         </div>
-        <p class="sub">Leave any contact (Email, @Telegram, Phone, or LinkedIn) and tell us which platforms, CMS hooks, or workflows you want next.</p>
+        <p class="sub">Leave any contact (Email, @Telegram, Phone, or LinkedIn) and tell us which audit checks, Anti-AI rules, CMS fix guides, or workflows you want next.</p>
         <form id="feedbackForm">
           <label for="contactInput">Your Contact (Email, @Telegram, Phone, LinkedIn)</label>
           <input id="contactInput" name="contact" type="text" placeholder="e.g. you@company.com, @yourhandle, or +1 555..." />
-          <label for="commentInput">Ideas, Missing Platforms, or Feedback</label>
+          <label for="commentInput">Ideas, New Audit Checks, or Feedback</label>
           <textarea id="commentInput" name="comment" placeholder="What should we improve or add next?"></textarea>
           <div class="actions">
             <button type="submit" class="btn-primary">Send Feedback &amp; Finish</button>

@@ -114,8 +114,8 @@ Present the **40 selectable platforms** grouped into **4 Waves** — **always di
 - **Wave 1 — Zero-CAPTCHA / Automated API & Email (11 platforms):**
   1. `Telegra.ph` — **`[L1 · Checks: None (pure REST API)]`**
   2. `Pinterest Business` — **`[L2 · Checks: Email link + HTML <meta name="p:domain_verify"> tag on site OR DNS TXT record]`**
-  3. `Substack` — **`[L1 · Checks: Email 6-digit OTP]`**
-  4. `Medium` — **`[L1 · Checks: Email OTP / magic link]`**
+  3. `Substack` — **`[L1 · Checks: Email magic sign-in link or 6-digit OTP]`**
+  4. `Medium` — **`[L1 · Checks: Email magic sign-in link or OTP]`**
   5. `Quora` — **`[L1 · Checks: Email OTP (Turnstile auto-passes in real Chrome)]`**
   6. `Notion` (public indexed `.notion.site`) — **`[L1 · Checks: Email 6-digit OTP]`**
   7. `SpeakerDeck` (`DR 85` + PDF deck) — **`[L1 · Checks: Email activation link]`**
@@ -240,14 +240,29 @@ Attach via Playwright MCP (`browser_navigate`, `browser_snapshot`, `browser_fill
 
 ---
 
-## Phase 3 — Execute Selected Platforms in 4 Priority Waves (With Clean Pause-and-Wait Handoffs)
+## Phase 3 — Execute Selected Platforms in 4 Priority Waves (Auto-Email + Clean Handoffs)
 
 Consult [01-proven-platforms.md](./references/01-proven-platforms.md) for exact URLs, verification gates, and post-signup actions. Skip any platform the user deselected in Phase 0.
 
-### Standard Pause-and-Wait Handoff Rules During Execution
-Whenever a platform hits an action the user did NOT delegate directly to the agent, **do not fail and do not guess** — pause cleanly with a crisp action prompt and resume immediately once the user confirms:
+### MANDATORY Auto-Email Execution Rule (Magic Sign-In Links AND OTP Codes)
+Whenever Email Mode is **VPS SSH (`vps_mail_ssh.py`)**, **Auto-IMAP (`check_inbox.py`)**, or **Connected Mail CLI/MCP**, you MUST handle **both** OTP codes **and** magic sign-in / confirmation links **100% autonomously**:
+1. **NEVER stop and tell the user "open your inbox and click the sign-in link"** when you already have SSH, IMAP, or Mail MCP access! Many platforms (especially **Substack**, **Medium**, **Hashnode**, **Pinterest**, **SpeakerDeck**, **Flickr**, **SoundCloud**, **Vocal.media**, **Mastodon**, **Discord**, **Dev.to**, and **Note.com**) send a **magic sign-in link or activation URL** rather than a 6-digit code.
+2. Immediately after submitting the signup form, poll the inbox with `--wait 45`:
+   ```bash
+   # If using VPS SSH Direct Maildir:
+   python <skill_dir>/scripts/vps_mail_ssh.py read --domain "<yourdomain.com>" --mailbox "<chosen_mailbox>" substack --wait 45 --env <output_dir>/.env.ssh
+   # If using Auto-IMAP:
+   python <skill_dir>/scripts/check_inbox.py substack --wait 45 --env <output_dir>/.env.mail
+   ```
+3. **Auto-act on what arrives:**
+   - **If `PRIMARY_ACTION_OR_MAGIC_URL` / `ACTION_URLS` is returned (magic sign-in or confirmation link):** Immediately **navigate the active Chrome signup tab directly to that extracted URL yourself** (do not echo sensitive tokens in chat if unnecessary — simply open the URL in Chrome and carry right on with profile setup and publishing!).
+   - **If `NUMERIC_CODES` is returned (OTP code):** Type the code directly into the open verification input box in Chrome.
+4. **Auto-publish by default:** Publish the prepared brand post/article live so the public Dofollow URL returns `HTTP 200` for `Organization.sameAs` and tracking (do NOT stop at unpublished drafts unless the user explicitly asked for draft-only review in Phase 0).
+
+### Standard Pause-and-Wait Handoff Rules (ONLY When Not Delegated)
+Pause and ask the user **only** for checks that were NOT delegated to the agent:
 - **CAPTCHA / Turnstile / Arkose / PerimeterX:** Fill all fields first -> tell the user which browser tab is open -> wait for `"done"`.
-- **Manual Email OTP / Activation Link (if no IMAP):** Trigger the email -> ask the user to paste the code or click the activation link -> wait for their reply.
+- **Manual Email OTP / Link (ONLY if user chose Option D — No Mail Access):** Trigger the email -> ask the user to click the link in the same Chrome window or paste the code -> wait for `"done"`.
 - **User's Own Phone / SMS (if no SMS API):** Fill form up to phone step -> ask user to enter phone/OTP or paste the SMS code -> wait for confirmation.
 - **Website Tag / File Proof Without Site Access (`<meta>`, `rel="me"`, `/.well-known/`):** Give exact copy-paste tag/file + CMS instructions -> **wait for user `"deployed"` confirmation** -> verify live HTTP `200` -> click **Verify** on the platform.
 - **DNS Record Proof Without DNS Access (`DNS TXT` / `CNAME`):** Give exact `Type`, `Host`, `Value` -> **wait for user `"DNS added"` confirmation** -> verify live DNS resolution (`nslookup -type=TXT` / `dig TXT`) -> click **Verify** on the platform.

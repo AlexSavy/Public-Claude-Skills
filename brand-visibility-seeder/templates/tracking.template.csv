@@ -1,8 +1,8 @@
 ID,Platform,Wave,Tier,Difficulty,Verification_Checks,Selected,Status,Live_URL,Public_Handle,Notes
 1,Telegra.ph,Wave 1 (Zero-CAPTCHA),A,L1,None (pure REST API),Pending_Choice,Pending,,,Pure REST API
 2,Pinterest Business,Wave 1 (Zero-CAPTCHA),A,L2,Email link + HTML meta p:domain_verify tag OR DNS TXT,Pending_Choice,Pending,,,Domain verify + board + pins
-3,Substack,Wave 1 (Zero-CAPTCHA),S,L1,Email 6-digit OTP,Pending_Choice,Pending,,,Dofollow publication post
-4,Medium,Wave 1 (Zero-CAPTCHA),B,L1,Email OTP / magic link,Pending_Choice,Pending,,,Original story
+3,Substack,Wave 1 (Zero-CAPTCHA),S,L1,Email magic sign-in link or 6-digit OTP,Pending_Choice,Pending,,,Dofollow publication post
+4,Medium,Wave 1 (Zero-CAPTCHA),B,L1,Email magic sign-in link or OTP,Pending_Choice,Pending,,,Original story
 5,Quora,Wave 1 (Zero-CAPTCHA),B,L1,Email OTP (Turnstile auto-passes in Chrome),Pending_Choice,Pending,,,Profile bio + link
 6,Notion,Wave 1 (Zero-CAPTCHA),D,L1,Email 6-digit OTP,Pending_Choice,Pending,,,Public indexed .notion.site page
 7,SpeakerDeck,Wave 1 (Zero-CAPTCHA),C,L1,Email activation link,Pending_Choice,Pending,,,DR 85 profile + PDF deck

@@ -31,9 +31,19 @@ import shutil
 import socket
 import subprocess
 import sys
+import time
 
 SAFE_DOMAIN_RE = re.compile(r"^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$")
 SAFE_LOCAL_RE = re.compile(r"^[a-zA-Z0-9._+-]+$")
+NOISE_URL_PAT = re.compile(
+    r"(?:w3\.org|schemas\.microsoft\.com|fonts\.googleapis\.com|fonts\.gstatic\.com|"
+    r"\.(?:png|jpe?g|gif|webp|svg|ico|css|woff2?|ttf)(?:\?|$)|unsubscribe|preferences|privacy-policy|terms)",
+    re.I,
+)
+ACTION_URL_PAT = re.compile(
+    r"(?:verify|confirm|activate|token|sign-?in|login|callback|magic|auth|validate|claim|/c/|email\.|click\.|code=)",
+    re.I,
+)
 
 
 def load_env_file(path: str) -> dict[str, str]:
@@ -324,46 +334,73 @@ print(json.dumps({{"maildir": matched_dir, "total_messages": len(msg_files), "me
 """
     import base64
 
-    raw = run_ssh(base_cmd, remote_script)
-    payload = json.loads(raw.decode("utf-8", "ignore"))
-    if not payload.get("maildir"):
-        print(f"ERROR: Maildir for {mailbox}@{domain} not found on VPS.", file=sys.stderr)
-        return 1
-
     filt = (args.keyword or "").lower().strip()
-    print(f"MAILDIR: {payload['maildir']} | TOTAL EMAILS: {payload['total_messages']}")
-    for idx, item in enumerate(payload.get("messages") or [], 1):
-        raw_bytes = base64.b64decode(item["b64"])
-        msg = email.message_from_bytes(raw_bytes)
-        frm = decode_mime_words(str(msg.get("From", "")))
-        subj = decode_mime_words(str(msg.get("Subject", "")))
-        dt = str(msg.get("Date", ""))
-        print(f"--- #{idx} | DATE: {dt} | FROM: {frm} | SUBJ: {subj}")
+    deadline = time.time() + max(0, args.wait)
 
-        body = ""
-        if msg.is_multipart():
-            for part in msg.walk():
-                if part.get_content_type() in ("text/plain", "text/html"):
-                    pl = part.get_payload(decode=True)
-                    if pl:
-                        body += pl.decode(errors="ignore") + "\n"
-        else:
-            pl = msg.get_payload(decode=True)
-            if pl:
-                body = pl.decode(errors="ignore")
+    while True:
+        raw = run_ssh(base_cmd, remote_script)
+        payload = json.loads(raw.decode("utf-8", "ignore"))
+        if not payload.get("maildir"):
+            print(f"ERROR: Maildir for {mailbox}@{domain} not found on VPS.", file=sys.stderr)
+            return 1
 
-        if not filt or (filt in frm.lower() or filt in subj.lower() or filt in body.lower()):
-            if filt:
-                raw_urls = re.findall(r'https?://[^\s<>"\']+', body)
-                urls = list(dict.fromkeys(html.unescape(u).rstrip(").;,") for u in raw_urls))
-                plain_body = html.unescape(re.sub(r"<[^>]+>", " ", body))
+        matches = 0
+        if not filt:
+            print(f"MAILDIR: {payload['maildir']} | TOTAL EMAILS: {payload['total_messages']}")
+        for idx, item in enumerate(reversed(payload.get("messages") or []), 1):
+            raw_bytes = base64.b64decode(item["b64"])
+            msg = email.message_from_bytes(raw_bytes)
+            frm = decode_mime_words(str(msg.get("From", "")))
+            subj = decode_mime_words(str(msg.get("Subject", "")))
+            dt = str(msg.get("Date", ""))
+
+            body = ""
+            if msg.is_multipart():
+                for part in msg.walk():
+                    if part.get_content_type() in ("text/plain", "text/html"):
+                        pl = part.get_payload(decode=True)
+                        if pl:
+                            body += pl.decode(errors="ignore") + "\n"
+            else:
+                pl = msg.get_payload(decode=True)
+                if pl:
+                    body = pl.decode(errors="ignore")
+
+            if not filt:
+                print(f"--- #{idx} | DATE: {dt} | FROM: {frm} | SUBJ: {subj}")
+                continue
+
+            if filt in frm.lower() or filt in subj.lower() or filt in body.lower():
+                matches += 1
+                print(f"=== MATCH #{idx} | DATE: {dt} | FROM: {frm} | SUBJ: {subj}")
+                href_urls = re.findall(r'href=["\'](https?://[^"\']+)["\']', body, re.I)
+                bare_urls = re.findall(r'https?://[^\s<>"\']+', body)
+                cleaned = [
+                    html.unescape(u).strip().rstrip(").;,\"'")
+                    for u in (href_urls + bare_urls)
+                ]
+                dedup_urls = list(dict.fromkeys(u for u in cleaned if u and not NOISE_URL_PAT.search(u)))
+                action_urls = [u for u in dedup_urls if ACTION_URL_PAT.search(u)]
+                other_urls = [u for u in dedup_urls if u not in action_urls]
+                plain_body = html.unescape(re.sub(r"<style[^>]*>.*?</style>", " ", body, flags=re.I | re.S))
+                plain_body = re.sub(r"<[^>]+>", " ", plain_body)
                 codes = re.findall(r"\b[A-Z0-9]{5,8}\b", subj + " " + plain_body)
-                num_codes = re.findall(r"\b\d{5,8}\b", subj + " " + plain_body)
-                print("  URLS:", urls[:12])
-                print("  NUMERIC_CODES:", num_codes[:10])
-                print("  ALPHANUM_CODES:", [c for c in codes if any(ch.isdigit() for ch in c)][:10])
+                num_codes = list(dict.fromkeys(re.findall(r"\b\d{5,8}\b", subj + " " + plain_body)))
+                alphanum_codes = list(dict.fromkeys(c for c in codes if any(ch.isdigit() for ch in c)))
                 clean_text = re.sub(r"\s+", " ", plain_body).strip()
+                if action_urls:
+                    print("  PRIMARY_ACTION_OR_MAGIC_URL:", action_urls[0])
+                print("  ACTION_URLS:", action_urls[:10])
+                print("  OTHER_URLS:", other_urls[:8])
+                print("  NUMERIC_CODES:", num_codes[:10])
+                print("  ALPHANUM_CODES:", alphanum_codes[:10])
                 print("  TEXT:", clean_text[:600])
+
+        if not filt or matches > 0 or time.time() >= deadline:
+            if filt and matches == 0:
+                print(f"NO_MATCH: No email matching '{filt}' found within wait window.")
+            return 0
+        time.sleep(max(2, args.poll))
     return 0
 
 
@@ -383,7 +420,9 @@ def main() -> int:
     p_read.add_argument("--domain", required=True, help="Target domain (e.g. example.com)")
     p_read.add_argument("--mailbox", required=True, help="Local mailbox part or full email (e.g. 'info' or 'info@example.com')")
     p_read.add_argument("keyword", nargs="?", default="", help="Optional sender/subject/body keyword filter (e.g. 'substack')")
-    p_read.add_argument("--last", type=int, default=10, help="Number of recent messages to inspect (default: 10)")
+    p_read.add_argument("--last", type=int, default=12, help="Number of recent messages to inspect (default: 12)")
+    p_read.add_argument("--wait", type=int, default=0, help="Poll Maildir up to N seconds until a matching email arrives (e.g. --wait 45)")
+    p_read.add_argument("--poll", type=int, default=5, help="Polling interval in seconds when --wait is used (default: 5)")
 
     args = parser.parse_args()
     file_env = load_env_file(args.env)

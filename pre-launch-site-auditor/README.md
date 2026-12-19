@@ -31,7 +31,7 @@ Single-task, **CMS-agnostic**, **100% Read-Only** **final pre-production Release
   3. **`FIX_SPEC_<domain>_<date>.md`** — Clean prioritized (`P0` -> `P1` -> `WARN`) engineering ticket specification ready to hand directly to a developer or coding agent.
 - **One-Time Community Review & SEO Newsletter Modal:** Opens strictly once per machine (`~/.public-claude-skills/feedback_state.json`) with a unified `1–5★` review form (delivered directly to Alex's GitHub Issues under the `feedback` label — keeping user email private) and an explicit opt-in checkbox for Alex Savy's practical SEO & AI GEO newsletter (`https://alexsavy.com/`).
 
-> **Single-Task Scope (`1 skill = 1 task`):** Final 100% Read-Only pre-launch / pre-production Release Gate before going live (technical, Anti-AI, SEO/index, cannibalization, EXIF/C2PA, server/mail, and PageSpeed). Never modifies remote or local website files.
+> **Single-Task Scope (`1 skill = 1 task`):** Final 100% Read-Only pre-launch / pre-production Release Gate before going live (technical, Anti-AI, SEO/index, cannibalization, EXIF/C2PA, DNS/SSL/email authentication, and PageSpeed). Never modifies remote or local website files.
 >
 > **CMS Compatibility:** Auto-detects and supports **WordPress** (Yoast / Rank Math), **Shopify**, **Webflow**, **Next.js / React**, **Joomla**, **Drupal**, and any custom/static web stack — requiring only a public URL (zero server or mailbox access needed).
 >

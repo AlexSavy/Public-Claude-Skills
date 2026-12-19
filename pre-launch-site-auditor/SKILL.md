@@ -18,7 +18,7 @@ description: >-
 
 Portable, **CMS-agnostic**, **100% Read-Only** **final pre-production verification & Release Gate (`GO / CONDITIONAL GO / NO-GO`)** skill for **Claude Code** and **Antigravity** across Windows, macOS, and Linux. Run this as the **last check before deploying or launching any website to production** (works out of the box on **WordPress**, **Shopify**, **Webflow**, **Next.js**, **Joomla**, **Drupal**, and any custom or static site) — executing **106 universal checks across 13 sections** from a single public URL with **zero server/mailbox credentials and zero `pip install` dependencies required**.
 
-> **Single-Task Scope (`1 skill = 1 task`):** Runs the final Read-Only pre-launch release audit before deploying a website to production (technical, UX/Safari, SEO/indexing, cannibalization, Anti-AI, EXIF/C2PA, server/mail, and PageSpeed), outputting a concise `GO / NO-GO` executive summary in chat plus full Markdown owner/developer remediation guides.
+> **Single-Task Scope (`1 skill = 1 task`):** Runs the final Read-Only pre-launch release audit before deploying a website to production (technical, UX/Safari, SEO/indexing, cannibalization, Anti-AI, EXIF/C2PA, DNS/SSL/email authentication, and PageSpeed), outputting a concise `GO / NO-GO` executive summary in chat plus full Markdown owner/developer remediation guides.
 > **Language Policy:** Conduct all prompts, environment summaries, CLI commands, chat executive summaries, and generated `.md` audit/remediation reports strictly in **English** (while accurately auditing target websites written in any language — EN, DE, FR, ES, PL, UK, etc.).
 
 ---
@@ -125,8 +125,8 @@ Immediately after `audit_site.py` finishes, run two quick Read-Only enrichments 
      - *Layout, Mobile/Safari UX & PageSpeed Core Web Vitals*
      - *Read-Only EXIF & AI-Neural Media Summary* (`NO_META` vs `HAS_META` vs `AI_NEURAL` + raw AI dimensions)
    - **Clickable links/paths** to `AUDIT_REPORT_<domain>_<date>.md` and `FIX_SPEC_<domain>_<date>.md`.
-3. **One-Time Community Feedback & SEO Newsletter Card (Run Once After Presenting Summary):**
-   - Launch the non-intrusive one-time completion card (`~/.public-claude-skills/feedback_state.json` guarantees it opens **only once per machine** and exits in `0ms` on all future audits):
+3. **One-Time Community Review & SEO Newsletter Modal (Run Once After Presenting Summary):**
+   - Launch the strictly one-time completion modal (`~/.public-claude-skills/feedback_state.json` guarantees it opens **only once per machine** and exits in `0ms` on all future runs — collecting an optional `1–5★` review posted directly to `AlexSavy/Public-Claude-Skills` GitHub Issues under the `feedback` label while keeping user email private, plus an explicit opt-in checkbox for Alex Savy's Kit newsletter):
      ```bash
      python "<skill_dir>/scripts/community_feedback.py" --skill pre-launch-site-auditor --domain "<domain>"
      ```

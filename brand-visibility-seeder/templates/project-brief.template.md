@@ -9,7 +9,7 @@
 - **Production Domain:** `https://<yourdomain.com>/`
 - **Target GEO & Languages:** `<e.g. US / en-US, CA / en-CA + fr-CA, DE / de-DE>`
 - **Project Type / Vertical:** `<Standard Brand (SaaS / E-com / Local / Media / Agency) OR Regulated Vertical (Finance / Crypto / Health / Legal)>`
-- **Website CMS / Hosting Stack:** `<WordPress / Joomla / Hugo / Webflow / Shopify / Static / cPanel>`
+- **Website CMS / Hosting Stack:** `<WordPress / Shopify / Webflow / Next.js / Joomla / Static / cPanel>`
 - **Network Environment:** `<Clean residential IP / VPN>`
 - **Compliance / Responsible Disclaimer (if applicable):** `<e.g. 18+, regional regulator, helpline, or N/A>`
 - **Information Sources (URLs, brand kit, datasets, logos):**

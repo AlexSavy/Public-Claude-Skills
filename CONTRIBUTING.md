@@ -15,9 +15,9 @@ Every skill added to this repository must satisfy all six standards below before
   - `README.md` (standalone guide covering scope, CMS compatibility, prerequisites, Claude Code + Antigravity install, English Quick Start prompt, and directory tree)
 - Optional folders: `references/`, `scripts/`, `templates/`.
 
-## 3. CMS-Agnostic Support (WordPress, Joomla, Hugo, Static)
-- Never lock a Public skill to Hugo, a proprietary VPS setup, or a single CMS template layout.
-- Whenever a skill touches web files, `<head>` tags, `.well-known/` files, or JSON-LD schema, document clear steps for **WordPress**, **Joomla**, **Hugo / Static Generators**, and **Generic Webroot / cPanel**.
+## 3. CMS-Agnostic Support (WordPress, Shopify, Webflow, Next.js, Joomla, Static)
+- Never lock a Public skill to a single framework, a proprietary VPS setup, or a custom template layout.
+- Whenever a skill touches web files, `<head>` tags, `.well-known/` files, or JSON-LD schema, document clear steps for **WordPress**, **Shopify / Webflow**, **Next.js / Static Frameworks**, **Joomla**, and **Generic Webroot / cPanel**.
 
 ## 4. English-Only Prompts, Commands & Agent Responses
 - All `SKILL.md` files, `README.md` files, reference docs, templates, CLI commands, script comments, and **agent responses / intake interviews / reports** MUST be strictly in **English**.

@@ -4,7 +4,7 @@ A curated collection of **universal, CMS-agnostic, single-task AI agent skills**
 
 Every skill in this repository follows four core principles:
 1. **`1 Skill = 1 Task`:** Focused, modular workflows — never bloated all-in-one pipelines.
-2. **CMS-Agnostic:** Works seamlessly across **WordPress**, **Joomla**, **Hugo**, **Webflow**, **Shopify**, and plain HTML/Markdown websites.
+2. **CMS-Agnostic:** Works seamlessly across **WordPress**, **Shopify**, **Webflow**, **Next.js**, **Joomla**, and plain HTML/Markdown websites.
 3. **Standalone Folder + Dedicated `README.md`:** Copy any single top-level folder and start using it immediately.
 4. **English-Only Operations:** All `SKILL.md` instructions, prompts, CLI commands, scripts, and agent responses are strictly in **English**.
 
@@ -14,7 +14,7 @@ Every skill in this repository follows four core principles:
 
 | Skill Folder | Single Task | CMS Compatibility | Guide |
 | :--- | :--- | :--- | :--- |
-| [`brand-visibility-seeder/`](./brand-visibility-seeder/) | Build a verified off-page brand entity graph across up to 40 selectable platforms + domain ownership proofs + `Organization.sameAs` JSON-LD | WordPress, Joomla, Hugo, Webflow, Shopify, cPanel/Static | [README](./brand-visibility-seeder/README.md) |
+| [`brand-visibility-seeder/`](./brand-visibility-seeder/) | Build a verified off-page brand entity graph across up to 40 selectable platforms + domain ownership proofs + `Organization.sameAs` JSON-LD | WordPress, Shopify, Webflow, Next.js, Joomla, cPanel/Static | [README](./brand-visibility-seeder/README.md) |
 | [`pre-launch-site-auditor/`](./pre-launch-site-auditor/) | Final pre-production Read-Only Release Gate (`GO / NO-GO`) across 13 sections & 106 checks (technical, UX/Safari, Anti-AI, SEO/index, cannibalization, EXIF/C2PA, DNS/SSL/email DNS & PageSpeed) before deploying to production | WordPress, Shopify, Webflow, Next.js, Joomla, Custom/Static | [README](./pre-launch-site-auditor/README.md) |
 
 ---
@@ -71,4 +71,4 @@ Clone the repository once, then copy whichever individual skill folder you need:
 
 ## Contributing & Standards
 
-Want to add a new skill? Every contribution must follow [`CONTRIBUTING.md`](./CONTRIBUTING.md) (`1 skill = 1 task`, CMS-agnostic support for WordPress/Joomla/Hugo/static, standalone folder with its own `README.md`, 100% English prompts/commands/agent responses, and zero secrets).
+Want to add a new skill? Every contribution must follow [`CONTRIBUTING.md`](./CONTRIBUTING.md) (`1 skill = 1 task`, CMS-agnostic support for WordPress/Shopify/Webflow/Next.js/Joomla/static, standalone folder with its own `README.md`, 100% English prompts/commands/agent responses, and zero secrets).

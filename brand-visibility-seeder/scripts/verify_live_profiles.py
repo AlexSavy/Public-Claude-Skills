@@ -4,7 +4,7 @@ Verify live production website Organization.sameAs JSON-LD, domain ownership pro
 (Bluesky atproto-did, Pinterest p:domain_verify, Mastodon rel="me" in <link> or <a>),
 and HTTP 200 status of every profile URL listed in sameAs.
 
-Works across WordPress (Yoast / Rank Math / WPCode), Joomla, Hugo, Webflow, Shopify, and custom HTML
+Works across WordPress (Yoast / Rank Math / WPCode), Shopify, Webflow, Next.js, Joomla, and custom HTML
 regardless of HTML attribute ordering or Organization subtype.
 
 Usage:

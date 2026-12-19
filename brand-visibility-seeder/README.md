@@ -7,13 +7,13 @@ Single-task, **CMS-agnostic** AI agent skill (**Claude Code** + **Antigravity**,
   - **Wave 2 (9 platforms):** Real Chrome CDP + 1-Click Human CAPTCHA (`Bluesky`, `Mastodon.social`, `Internet Archive`, `Dev.to`, `Hashnode`, `Note.com`, `Discord`, `LinkedIn`, `Crunchbase`)
   - **Wave 3 (12 platforms):** Web, SaaS & SMS-Verified (`Beehiiv`, `X/Twitter`, `Reddit`, `Trustpilot`, `GitHub`, `Linktree`, `Product Hunt`, `IndieHackers`, `Tumblr`, `Qiita`, `Gravatar`, `Twitch`)
   - **Wave 4 (8 platforms):** Major Consumer Social, Video & Local Launch Kits (`Instagram`, `Facebook Page`, `Threads`, `TikTok`, `YouTube`, `Telegram Channel`, `Google Business Profile`, optional directories)
-- **3 CMS-Agnostic Domain Ownership Proofs:** Bluesky `/.well-known/atproto-did`, Pinterest `<meta name="p:domain_verify">`, and Mastodon green `rel="me"` badge — with step-by-step instructions for **WordPress, Joomla, Hugo, and cPanel/static hosting**.
+- **3 CMS-Agnostic Domain Ownership Proofs:** Bluesky `/.well-known/atproto-did`, Pinterest `<meta name="p:domain_verify">`, and Mastodon green `rel="me"` badge — with step-by-step instructions for **WordPress, Shopify, Webflow, Next.js, Joomla, and cPanel/static hosting**.
 - **Clean Schema & Zero Leaks:** Wires verified public URLs into `Organization.sameAs` JSON-LD and keeps all credentials strictly inside local gitignored files.
-- **One-Time Community Feedback & SEO Notes Card:** At the end of Phase 5, opens a sleek one-time card (`~/.public-claude-skills/feedback_state.json` — shown once per machine) where users can suggest new platforms, leave an optional contact, or subscribe to Alex Savy's practical SEO & AI GEO newsletter (`https://alexsavy.com/`).
+- **One-Time Community Review & SEO Newsletter Modal:** At the end of Phase 5, opens strictly once per machine (`~/.public-claude-skills/feedback_state.json`) with a unified `1–5★` review form (delivered directly to Alex's GitHub Issues under the `feedback` label — keeping user email private) and an explicit opt-in checkbox for Alex Savy's practical SEO & AI GEO newsletter (`https://alexsavy.com/`).
 
 > **Single-Task Scope (`1 skill = 1 task`):** Builds and verifies a brand's off-page social & entity graph.
 >
-> **CMS Compatibility:** Works with **WordPress** (Yoast / Rank Math / WPCode), **Joomla**, **Hugo**, **Webflow**, **Shopify**, and any custom/static webroot.
+> **CMS Compatibility:** Works with **WordPress** (Yoast / Rank Math / WPCode), **Shopify**, **Webflow**, **Next.js**, **Joomla**, and any custom/static webroot.
 >
 > **Language Policy:** All skill files, prompts, intake interviews, CLI commands, and agent responses are strictly in **English**. Brand bios and posts published to external platforms may be written in your project's target market language(s).
 
@@ -94,7 +94,7 @@ brand-visibility-seeder/
 ├── SKILL.md                                    # Main cross-platform Phase 0–5 runbook
 ├── references/
 │   ├── 01-proven-platforms.md                  # Selectable 40-platform catalog across 4 waves
-│   ├── 02-domain-verification-and-schema.md    # WordPress/Joomla/Hugo/Static proofs + Organization.sameAs
+│   ├── 02-domain-verification-and-schema.md    # WordPress/Shopify/Webflow/Next.js/Joomla/Static proofs + Organization.sameAs
 │   └── 03-tracking-and-gsheets.md              # Local CSV & Google Sheets tracking rules
 ├── scripts/
 │   ├── check_env.py                            # Automatic OS, Python, Chrome & browser-driver readiness probe
@@ -105,7 +105,7 @@ brand-visibility-seeder/
 │   ├── launch_chrome_cdp.sh                    # Persistent real Chrome CDP 9222 launcher (macOS/Linux)
 │   ├── publish_telegraph.py                    # 100%-API Telegra.ph publisher
 │   ├── verify_live_profiles.py                 # Live HTTP 200, domain proofs & Organization.sameAs auditor
-│   └── community_feedback.py                   # One-time post-completion feedback & SEO newsletter modal
+│   └── community_feedback.py                   # Strictly one-time GitHub review & Alex Savy newsletter modal
 └── templates/
     ├── project-brief.template.md               # Phase 0 intake brief template
     ├── credentials-vault.template.md           # Local gitignored credentials vault template

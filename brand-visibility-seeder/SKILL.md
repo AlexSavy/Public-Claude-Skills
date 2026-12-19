@@ -2,8 +2,8 @@
 name: brand-visibility-seeder
 description: >-
   CMS-agnostic, single-task Brand Visibility & Entity Seeding skill for Claude Code
-  and Antigravity (Windows, macOS, Linux). Works with WordPress, Joomla, Hugo,
-  Webflow, Shopify, and any static or custom website. Starts with an English
+  and Antigravity (Windows, macOS, Linux). Works with WordPress, Shopify, Webflow,
+  Next.js, Joomla, and any static or custom website. Starts with an English
   interactive intake interview (brand sources, website/CMS & domain/DNS access or
   pause-and-wait handoff mode, email/IMAP auto-approval, phone or SMS gateway,
   tracking mode, and interactive 40-platform picker showing exact difficulty levels
@@ -16,7 +16,7 @@ description: >-
 
 # Brand Visibility & Entity Seeder (`brand-visibility-seeder`)
 
-Portable, **CMS-agnostic** runbook (works in **Claude Code** and **Antigravity** on Windows, macOS, and Linux; supports **WordPress, Joomla, Hugo, Webflow, Shopify, and any custom/static webroot**) for turning any website or brand into a verified multi-platform entity graph across up to **40 selectable platforms**, complete with **difficulty & verification labels (`L1`–`L4`)**, **domain ownership proofs**, published research/open-data artifacts, `Organization.sameAs` JSON-LD, and clean progress tracking.
+Portable, **CMS-agnostic** runbook (works in **Claude Code** and **Antigravity** on Windows, macOS, and Linux; supports **WordPress, Shopify, Webflow, Next.js, Joomla, and any custom/static webroot**) for turning any website or brand into a verified multi-platform entity graph across up to **40 selectable platforms**, complete with **difficulty & verification labels (`L1`–`L4`)**, **domain ownership proofs**, published research/open-data artifacts, `Organization.sameAs` JSON-LD, and clean progress tracking.
 
 > **Single-Task Scope (`1 skill = 1 task`):** Builds and verifies a brand's off-page social & entity graph.
 > **Language Policy:** Conduct all prompts, intake questions, CLI commands, status logs, and agent responses strictly in **English**. Brand bios, posts, and articles published to external platforms may be written in the project's target market language(s).
@@ -65,13 +65,13 @@ Before creating project files, calling APIs, or opening external sites, run **St
 > **Natural Flow When No Website URL Was Provided Upfront:**
 > Users frequently launch this skill with a generic prompt copied straight from GitHub (without a URL in the first message).
 > - **If no target website URL was given yet:** Show the **Step 0.0 Configuration Summary**, then ask concisely for their **target website URL** (plus their preferred access modes below: Site/DNS, VPS SSH or IMAP email, Phone/SMS, and tracking).
-> - **As soon as the user provides the website URL:** Automatically inspect the live site (run `python <skill_dir>/scripts/verify_live_profiles.py --site "<URL>"` and fetch/read the homepage) to **auto-detect** the Brand Name, CMS (WordPress / Joomla / Hugo / Webflow / Shopify / Static), vertical, visible contact email, founder/author name, and any existing social links or `Organization.sameAs` entries — then present your auto-detected summary for quick confirmation alongside the **Step 0.2 40-Platform Picker** so the user never has to type obvious facts twice!
+> - **As soon as the user provides the website URL:** Automatically inspect the live site (run `python <skill_dir>/scripts/verify_live_profiles.py --site "<URL>"` and fetch/read the homepage) to **auto-detect** the Brand Name, CMS (WordPress / Shopify / Webflow / Next.js / Joomla / Static), vertical, visible contact email, founder/author name, and any existing social links or `Organization.sameAs` entries — then present your auto-detected summary for quick confirmation alongside the **Step 0.2 40-Platform Picker** so the user never has to type obvious facts twice!
 
 Collect / confirm with the user:
 
 1. **Brand, CMS & Information Sources:**
    - Brand / project name, preferred `@handle`, and production website URL (`https://...`)
-   - Website CMS / hosting stack (**WordPress**, **Joomla**, **Hugo / Static**, **Webflow / Shopify**, or **cPanel / Generic Webroot**)
+   - Website CMS / hosting stack (**WordPress**, **Shopify / Webflow**, **Next.js / Static**, **Joomla**, or **cPanel / Generic Webroot**)
    - Target GEO(s) & published brand copy language(s) (e.g., `US / EN`, `CA / EN + FR`, `UK / EN`, `DE / DE`, `PL / PL`)
    - Project vertical & network setup: **Standard Brand (SaaS / E-commerce / Local Business / Media / Agency)** vs **Regulated / High-Scrutiny Vertical (Finance / Crypto / Health / Legal)**, and whether the user is on a **clean residential IP** or VPN
    - Brand guidelines, logo/avatar files, docs, datasets, or live URLs to draw real facts from, plus optional founder/editor persona name (First + Last) for LinkedIn / Substack / Crunchbase / Product Hunt
@@ -290,7 +290,7 @@ For each selected Wave 4 platform (`Instagram`, `Facebook Page`, `Threads`, `Tik
 Follow [02-domain-verification-and-schema.md](./references/02-domain-verification-and-schema.md):
 1. Wire domain proofs for all selected platforms (`/.well-known/atproto-did` or `_atproto` DNS TXT for Bluesky, `<meta name="p:domain_verify">` or DNS TXT for Pinterest, `<link rel="me">` for Mastodon, optional DNS TXT for GitHub Org / Meta / GSC):
    - **If Website/DNS access was granted:** apply and deploy automatically.
-   - **If Website/DNS access was NOT granted:** bundle all pending `<head>` tags, `Organization.sameAs` JSON-LD, and DNS TXT records into **one consolidated copy-paste deployment checklist** tailored to the user's CMS (**WordPress**, **Joomla**, **Hugo**, **Webflow/Shopify**, or **cPanel**), **pause, and wait for the user to confirm `"deployed on site"`** before running final verification.
+   - **If Website/DNS access was NOT granted:** bundle all pending `<head>` tags, `Organization.sameAs` JSON-LD, and DNS TXT records into **one consolidated copy-paste deployment checklist** tailored to the user's CMS (**WordPress**, **Shopify/Webflow**, **Next.js/Static**, **Joomla**, or **cPanel**), **pause, and wait for the user to confirm `"deployed on site"`** before running final verification.
 2. Ensure `Organization.sameAs` JSON-LD includes **ONLY live, public, HTTP-200, non-moderated profile URLs** across all completed waves.
 3. Once deployed (by agent or confirmed by user), run the live production verifier:
    ```bash
@@ -309,8 +309,8 @@ Follow [02-domain-verification-and-schema.md](./references/02-domain-verificatio
    - Domain ownership proofs verified live (`HTTP 200` / `DNS TXT`)
    - Verified `Organization.sameAs` URL count
    - Clickable list of every live profile, article, PDF deck, and open dataset
-5. **One-Time Community Feedback & SEO Newsletter Card (Run Once After Scoreboard):**
-   - Launch the non-intrusive one-time post-completion modal (`~/.public-claude-skills/feedback_state.json` guarantees it appears **only once per machine** and exits in `0ms` on all subsequent runs):
+5. **One-Time Community Review & SEO Newsletter Modal (Run Once After Scoreboard):**
+   - Launch the strictly one-time post-completion modal (`~/.public-claude-skills/feedback_state.json` guarantees it appears **only once per machine** and exits in `0ms` on all subsequent runs — collecting an optional `1–5★` review posted directly to `AlexSavy/Public-Claude-Skills` GitHub Issues under the `feedback` label while keeping user email private, plus an explicit opt-in checkbox for Alex Savy's Kit newsletter):
      ```bash
      python <skill_dir>/scripts/community_feedback.py --skill brand-visibility-seeder --domain "<yourdomain.com>"
      ```

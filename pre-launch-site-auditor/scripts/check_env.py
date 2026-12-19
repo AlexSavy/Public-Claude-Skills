@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Cross-platform environment & browser readiness preflight for site-error-auditor.
+Cross-platform environment & browser readiness preflight for pre-launch-site-auditor.
 Pure Python 3 standard library — works on Windows, macOS, Linux, and WSL2.
 
 Checks:
@@ -79,7 +79,7 @@ def is_port_open(host: str, port: int, timeout: float = 0.5) -> bool:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Preflight environment check for site-error-auditor.")
+    parser = argparse.ArgumentParser(description="Preflight environment check for pre-launch-site-auditor.")
     parser.add_argument("--cdp-port", type=int, default=9222, help="CDP port to probe (default: 9222)")
     args = parser.parse_args()
 

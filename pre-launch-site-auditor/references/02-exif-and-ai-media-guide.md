@@ -1,6 +1,6 @@
 # Read-Only EXIF, C2PA & AI-Media Forensics Guide
 
-> **Strict Read-Only Rule:** During an audit, `site-error-auditor` **NEVER modifies, strips, re-compresses, or overwrites any image or video file**. Every binary scan happens strictly in memory and reports factual provenance for site owners and developers.
+> **Strict Read-Only Rule:** During a pre-launch audit, `pre-launch-site-auditor` **NEVER modifies, strips, re-compresses, or overwrites any image or video file**. Every binary scan happens strictly in memory and reports factual provenance for site owners and developers.
 
 ---
 

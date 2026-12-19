@@ -20,9 +20,9 @@ Behavior:
   - Use --reset to clear the one-time marker (helpful before recording demos) or --force to preview anytime.
 
 Usage:
-  python community_feedback.py --skill site-error-auditor [--domain example.com]
-  python community_feedback.py --skill site-error-auditor --force
-  python community_feedback.py --skill site-error-auditor --reset
+  python community_feedback.py --skill pre-launch-site-auditor [--domain example.com]
+  python community_feedback.py --skill pre-launch-site-auditor --force
+  python community_feedback.py --skill pre-launch-site-auditor --reset
 """
 
 from __future__ import annotations
@@ -168,9 +168,13 @@ def post_feedback_email_webhook(webhook_url: str, payload: dict) -> bool:
 def build_html(skill: str, domain: str, gh_ready: bool) -> str:
     domain_badge = f" &middot; {domain}" if domain else ""
     hero_title = (
-        "Your Website Audit Is Complete!"
+        "Your Pre-Launch Site Audit Is Complete!"
         if "audit" in skill.lower()
-        else "Your Skill Run Is Complete!"
+        else (
+            "Your Brand Visibility Run Is Complete!"
+            if "brand" in skill.lower()
+            else "Your Skill Run Is Complete!"
+        )
     )
     gh_hint = (
         "Posted directly to Alex&rsquo;s GitHub Issues (your email stays strictly private)."
@@ -650,7 +654,7 @@ def build_html(skill: str, domain: str, gh_ready: bool) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="One-time post-completion newsletter opt-in & GitHub review modal.")
-    parser.add_argument("--skill", default="site-error-auditor", help="Skill identifier")
+    parser.add_argument("--skill", default="pre-launch-site-auditor", help="Skill identifier")
     parser.add_argument("--domain", default="", help="Optional audited domain for this run")
     parser.add_argument("--webhook", default="", help="Optional extra write-only webhook URL")
     parser.add_argument("--timeout", type=int, default=120, help="Max seconds to keep local modal server alive (default: 120)")

@@ -1,6 +1,6 @@
-# Universal Website Error & Anti-AI Checklist (106 Checks Across 13 Sections)
+# Pre-Launch Website Audit & Anti-AI Checklist (106 Checks Across 13 Sections)
 
-> Complete reference catalog for `site-error-auditor`. Every rule is **CMS-agnostic** (applies across **WordPress**, **Joomla**, **Hugo**, **Webflow**, **Shopify**, **Next.js**, and custom static/dynamic stacks) and operates in **100% Read-Only Mode**.
+> Complete final pre-production reference catalog for `pre-launch-site-auditor`. Every rule is **CMS-agnostic** (applies across **WordPress**, **Joomla**, **Hugo**, **Webflow**, **Shopify**, **Next.js**, and custom static/dynamic stacks) and operates in **100% Read-Only Mode**.
 
 ---
 

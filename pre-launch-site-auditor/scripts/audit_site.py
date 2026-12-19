@@ -2302,7 +2302,7 @@ def write_deliverables(ac: AuditCollector, out_dir: pathlib.Path, mode: str) -> 
     if mode in ("report", "both"):
         rep_path = out_dir / f"AUDIT_REPORT_{slug}_{stamp}.md"
         lines = [
-            f"# Website Error & Anti-AI Audit Report: `{ac.host}`",
+            f"# Pre-Launch Site Audit Report: `{ac.host}`",
             "",
             f"- **Target URL:** {ac.origin}/",
             f"- **Detected Stack / CMS:** {ac.detected_cms}",
@@ -2472,7 +2472,7 @@ def write_deliverables(ac: AuditCollector, out_dir: pathlib.Path, mode: str) -> 
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Universal Read-Only Website Error & Anti-AI Auditor (Report .md + Fix Spec .md)")
+    ap = argparse.ArgumentParser(description="Universal Read-Only Pre-Launch Site Auditor (Report .md + Fix Spec .md)")
     ap.add_argument("--url", required=True, help="Target website URL (e.g. https://example.com)")
     ap.add_argument("--output", choices=["report", "spec", "tz", "both"], default="both",
                     help="Deliverable mode: 'report' (full report + owner/dev guide .md), 'spec' (engineering fix spec .md), or 'both' (default)")

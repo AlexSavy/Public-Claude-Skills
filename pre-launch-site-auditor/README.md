@@ -1,6 +1,6 @@
-# Website Error & Anti-AI Auditor (`site-error-auditor`)
+# Pre-Launch Site Auditor (`pre-launch-site-auditor`)
 
-Single-task, **CMS-agnostic**, **100% Read-Only** AI agent skill (**Claude Code** + **Antigravity**, Windows / macOS / Linux) that audits any live website across **13 sections and 106 universal checks** — delivering a scannable executive summary in chat plus comprehensive Markdown reports with **plain-English business/SEO explanations for site owners** and **CMS-tailored fix instructions for developers**:
+Single-task, **CMS-agnostic**, **100% Read-Only** **final pre-production Release Gate (`GO / CONDITIONAL GO / NO-GO`)** skill for **Claude Code** and **Antigravity** (Windows / macOS / Linux). Run it as your **last check before deploying or launching any website to production** — covering **13 sections and 106 universal checks** and delivering a scannable executive summary in chat plus comprehensive Markdown reports with **plain-English business/SEO explanations for site owners** and **CMS-tailored fix instructions for developers**:
 
 - **Automatic Environment & Browser Readiness Check (`Step 0.0`):** Runs `scripts/check_env.py` on startup, auto-detects **native `Claude in Chrome` (`claude --chrome`)**, **Playwright MCP**, **Antigravity's browser agent**, or pure zero-dependency HTTP mode, and flags WSL2 vs. native OS nuances automatically.
 - **13-Section (`106`-Check) Read-Only Scanner (`scripts/audit_site.py` — Pure Python 3.10+ Stdlib):**
@@ -29,9 +29,9 @@ Single-task, **CMS-agnostic**, **100% Read-Only** AI agent skill (**Claude Code*
   1. **Executive Chat Summary** highlighting the Release Verdict (`GO / CONDITIONAL GO / NO-GO`), `P0/P1/WARN` counts, and key findings by category;
   2. **`AUDIT_REPORT_<domain>_<date>.md`** — Complete 13-section diagnostic report containing an embedded **Site-Owner & Developer Reference Guide** (*Why It Matters* + *Measured Evidence* + *CMS-Agnostic How-To-Fix* + *Definition of Done*), Per-Page Anti-AI table, Cannibalization matrix, and Read-Only EXIF/C2PA table;
   3. **`FIX_SPEC_<domain>_<date>.md`** — Clean prioritized (`P0` -> `P1` -> `WARN`) engineering ticket specification ready to hand directly to a developer or coding agent.
-- **One-Time Community Feedback & SEO Notes Card:** Opens a sleek one-time completion card (`~/.public-claude-skills/feedback_state.json` — shown once per machine) to suggest new audit checks or subscribe to Alex Savy's practical SEO & AI GEO notes (`https://alexsavy.com/`).
+- **One-Time Community Review & SEO Newsletter Modal:** Opens strictly once per machine (`~/.public-claude-skills/feedback_state.json`) with a unified `1–5★` review form (delivered directly to Alex's GitHub Issues under the `feedback` label — keeping user email private) and an explicit opt-in checkbox for Alex Savy's practical SEO & AI GEO newsletter (`https://alexsavy.com/`).
 
-> **Single-Task Scope (`1 skill = 1 task`):** 100% Read-Only website error, Anti-AI, SEO/index, cannibalization, EXIF/C2PA, server/mail, and PageSpeed auditing. Never modifies remote or local website files.
+> **Single-Task Scope (`1 skill = 1 task`):** Final 100% Read-Only pre-launch / pre-production Release Gate before going live (technical, Anti-AI, SEO/index, cannibalization, EXIF/C2PA, server/mail, and PageSpeed). Never modifies remote or local website files.
 >
 > **CMS Compatibility:** Auto-detects and supports **WordPress** (Yoast / Rank Math), **Joomla**, **Hugo**, **Webflow**, **Shopify**, **Next.js**, **Drupal**, and any custom/static web stack.
 >
@@ -45,12 +45,12 @@ Paste either prompt below directly into **Claude Code** (`claude --chrome` in yo
 
 ### Option A — 1-Prompt Install + Launch (Fresh Machine, Zero Placeholders to Edit)
 ```text
-Clone https://github.com/AlexSavy/Public-Claude-Skills (if not already cloned), copy the site-error-auditor folder into my local ~/.claude/skills/site-error-auditor directory, and run the site-error-auditor workflow. Start with the environment check, then ask me for the website URL I want to audit.
+Clone https://github.com/AlexSavy/Public-Claude-Skills (if not already cloned), copy the pre-launch-site-auditor folder into my local ~/.claude/skills/pre-launch-site-auditor directory, and run the pre-launch-site-auditor workflow. Start with the environment check, then ask me for the staging or production website URL I want to verify before going live.
 ```
 
-### Option B — Direct Audit When Already Installed
+### Option B — Direct Pre-Launch Audit When Already Installed
 ```text
-Run the site-error-auditor skill on https://example.com. Execute the full 13-section Read-Only audit, give me a concise executive summary of all issues found in chat, and generate the full Markdown audit report (with site-owner explanations and developer fix guide) plus the prioritized engineering fix specification.
+Run the pre-launch-site-auditor skill on https://example.com. Execute the full 13-section Read-Only pre-production check, give me a concise GO/NO-GO executive summary of all issues found in chat, and generate the full Markdown audit report (with site-owner explanations and developer fix guide) plus the prioritized engineering fix specification.
 ```
 
 ---
@@ -62,13 +62,13 @@ Run the site-error-auditor skill on https://example.com. Execute the full 13-sec
   ```powershell
   git clone https://github.com/AlexSavy/Public-Claude-Skills.git
   New-Item -ItemType Directory -Force -Path "$env:USERPROFILE\.claude\skills" | Out-Null
-  Copy-Item -Recurse -Force "Public-Claude-Skills\site-error-auditor" "$env:USERPROFILE\.claude\skills\site-error-auditor"
+  Copy-Item -Recurse -Force "Public-Claude-Skills\pre-launch-site-auditor" "$env:USERPROFILE\.claude\skills\pre-launch-site-auditor"
   ```
 - **macOS / Linux:**
   ```bash
   git clone https://github.com/AlexSavy/Public-Claude-Skills.git
   mkdir -p ~/.claude/skills
-  cp -R Public-Claude-Skills/site-error-auditor ~/.claude/skills/
+  cp -R Public-Claude-Skills/pre-launch-site-auditor ~/.claude/skills/
   ```
 
 For interactive mobile/desktop UX checks alongside the HTTP/DNS/EXIF scanner, use **either** browser mode (auto-detected):
@@ -82,12 +82,12 @@ For interactive mobile/desktop UX checks alongside the HTTP/DNS/EXIF scanner, us
 - **Windows (PowerShell):**
   ```powershell
   git clone https://github.com/AlexSavy/Public-Claude-Skills.git
-  Copy-Item -Recurse -Force "Public-Claude-Skills\site-error-auditor" "$env:USERPROFILE\.gemini\config\skills\site-error-auditor"
+  Copy-Item -Recurse -Force "Public-Claude-Skills\pre-launch-site-auditor" "$env:USERPROFILE\.gemini\config\skills\pre-launch-site-auditor"
   ```
 - **macOS / Linux:**
   ```bash
   git clone https://github.com/AlexSavy/Public-Claude-Skills.git
-  cp -R Public-Claude-Skills/site-error-auditor ~/.gemini/config/skills/
+  cp -R Public-Claude-Skills/pre-launch-site-auditor ~/.gemini/config/skills/
   ```
 
 ---
@@ -97,7 +97,7 @@ For interactive mobile/desktop UX checks alongside the HTTP/DNS/EXIF scanner, us
 You can also invoke the zero-dependency scanner directly from any terminal:
 
 ```bash
-python ~/.claude/skills/site-error-auditor/scripts/audit_site.py \
+python ~/.claude/skills/pre-launch-site-auditor/scripts/audit_site.py \
   --url "https://example.com" \
   --output both \
   --out-dir "./audits/example.com"
@@ -114,18 +114,18 @@ Optional flags:
 ## Directory Structure
 
 ```text
-site-error-auditor/
+pre-launch-site-auditor/
 ├── README.md                                   # Standalone install, Quick Start & CLI guide
-├── SKILL.md                                    # Main cross-platform Phase 0–3 Read-Only runbook
+├── SKILL.md                                    # Main cross-platform Phase 0–3 Pre-Launch Release Gate runbook
 ├── references/
-│   ├── 01-checklist-106-rules.md               # All 106 checks across 13 universal audit sections
+│   ├── 01-checklist-106-rules.md               # All 106 pre-launch checks across 13 universal sections
 │   ├── 02-exif-and-ai-media-guide.md           # Read-Only EXIF (NO_META/HAS_META), C2PA & AI-image forensics
 │   └── 03-cms-remediation-guide.md             # WordPress, Joomla, Hugo, Webflow, Shopify & Nginx/Apache fixes
 ├── scripts/
 │   ├── check_env.py                            # OS, WSL2, Python, Chrome & browser-driver preflight check
 │   ├── audit_site.py                           # Zero-dependency 13-section Read-Only scanner & .md generator
 │   ├── viewport_probe.py                       # Optional Playwright multi-viewport (320–1440px) & Visual AI probe
-│   └── community_feedback.py                   # One-time post-completion feedback & SEO newsletter modal
+│   └── community_feedback.py                   # Strictly one-time GitHub review & Alex Savy newsletter modal
 └── templates/
     └── env.pagespeed.example                   # Optional PAGESPEED_API_KEY template
 ```

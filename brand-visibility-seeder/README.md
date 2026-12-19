@@ -78,9 +78,9 @@ Ensure **Playwright MCP** is connected to real Google Chrome on `http://127.0.0.
 ## Prerequisites
 
 - **Required:** Google Chrome (or Chromium) + Python 3.10+ (standard library only — zero `pip install` needed) + **either** native `Claude in Chrome` (`claude --chrome`) **or** Playwright MCP / Antigravity browser agent. *(If anything is missing, `scripts/check_env.py` detects it automatically at startup and offers to set it up.)*
-- **Optional (Auto-Email OTPs — IMAP or VPS SSH):**
-  - **VPS SSH Auto-Discovery & Direct Maildir (`scripts/vps_mail_ssh.py`):** If your domain mail runs on your Linux VPS (cPanel, Webuzo, HestiaCP, Plesk, Exim/Postfix + Dovecot), copy `templates/env.ssh.example` to `.env.ssh` — the agent automatically checks `DNS MX`, lists existing domain mailboxes for you to pick from (or creates one with your approval), and reads incoming OTPs/links straight from Maildir over SSH without needing an IMAP password.
-  - **Standard Auto-IMAP (`scripts/check_inbox.py`):** Copy `templates/env.mail.example` to `.env.mail` inside your local output folder (never commit `.env.*`).
+- **Optional (Auto-Email & Passwordless Live Chrome Webmail Tab — VPS SSH or IMAP):**
+  - **VPS SSH Auto-Discovery & Live Chrome Webmail (`scripts/vps_mail_ssh.py`):** If your domain mail runs on your Linux VPS (cPanel, Webuzo, HestiaCP, Plesk, Exim/Postfix + Dovecot), copy `templates/env.ssh.example` to `.env.ssh` (supports SSH keys or `SSH_PASS`). The agent checks `DNS MX`, lists existing domain mailboxes for you to choose from, and opens a **passwordless, live auto-refreshing Inbox tab (`127.0.0.1`) directly inside Chrome** (`vps_mail_ssh.py web --daemon`) — so you can click any incoming magic sign-in link in 1 second without needing Webmail credentials while keeping secret tokens out of the AI's stdout!
+  - **Standard Auto-IMAP (`scripts/check_inbox.py --web --daemon`):** Copy `templates/env.mail.example` to `.env.mail` inside your local output folder (never commit `.env.*`).
 - **Optional (SMS gateway):** Built-in `5sim.net` support (`templates/env.5sim.example` -> `.env.5sim`, enforcing dedicated service numbers for major networks), or bring any other SMS provider API via local gitignored `.env.sms`.
 - **Optional (Google Sheets tracking):** Any configured Google Sheets MCP or `gsheets` CLI with Editor access. Without it, the skill tracks everything locally in `TRACKING.csv`.
 
@@ -98,8 +98,8 @@ brand-visibility-seeder/
 │   └── 03-tracking-and-gsheets.md              # Local CSV & Google Sheets tracking rules
 ├── scripts/
 │   ├── check_env.py                            # Automatic OS, Python, Chrome & browser-driver readiness probe
-│   ├── check_inbox.py                          # Portable IMAP OTP & activation-link extractor
-│   ├── vps_mail_ssh.py                         # VPS SSH mailbox discovery, MX check & direct Maildir OTP reader
+│   ├── check_inbox.py                          # IMAP reader + Live Chrome Webmail tab (--web --daemon)
+│   ├── vps_mail_ssh.py                         # VPS SSH mailbox discovery + passwordless Chrome Webmail tab (web --daemon)
 │   ├── 5sim_otp.py                             # Portable 5sim.net SMS/OTP helper (stdlib Python)
 │   ├── launch_chrome_cdp.ps1                   # Persistent real Chrome CDP 9222 launcher (Windows)
 │   ├── launch_chrome_cdp.sh                    # Persistent real Chrome CDP 9222 launcher (macOS/Linux)

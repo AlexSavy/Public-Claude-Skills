@@ -174,17 +174,17 @@ Offer quick presets:
 
 ## Phase 1 — Verify Prerequisites & Build Brand Asset Pack
 
-1. **Email smoke test:**
-   - **If VPS SSH Maildir mode chosen:**
+1. **Email smoke test & Live Browser Webmail Tab (Zero Webmail Password Needed):**
+   - **If VPS SSH Maildir mode chosen:** Verify `list`, then launch the passwordless **Live Browser Webmail tab (`127.0.0.1`)** directly in the user's Chrome browser (`--daemon` prints **zero** email bodies, verification codes, or sign-in tokens to CLI stdout — keeping all verification links strictly in the human owner's browser!):
      ```bash
      python <skill_dir>/scripts/vps_mail_ssh.py list --domain "<yourdomain.com>" --env <output_dir>/.env.ssh
-     python <skill_dir>/scripts/vps_mail_ssh.py read --domain "<yourdomain.com>" --mailbox "<chosen_mailbox>" --last 5 --env <output_dir>/.env.ssh
+     python <skill_dir>/scripts/vps_mail_ssh.py web --domain "<yourdomain.com>" --mailbox "<chosen_mailbox>" --daemon --env <output_dir>/.env.ssh
      ```
-   - **If Auto-IMAP mode chosen:**
+   - **If Auto-IMAP mode chosen:** Launch the local read-only **Live Browser Webmail tab** in Chrome:
      ```bash
-     python <skill_dir>/scripts/check_inbox.py --env <output_dir>/.env.mail
+     python <skill_dir>/scripts/check_inbox.py --web --daemon --env <output_dir>/.env.mail
      ```
-   - *(If Manual Email Relay was chosen, skip the inbox probe and note that email OTPs will use Pause-and-Wait.)*
+   - *(If Manual Email Relay was chosen without SSH/IMAP, skip the inbox viewer and note that email OTPs will use Pause-and-Wait.)*
 2. **SMS gateway smoke test (if SMS API chosen):**
    - For `5sim`:
      ```bash
@@ -244,20 +244,17 @@ Attach via Playwright MCP (`browser_navigate`, `browser_snapshot`, `browser_fill
 
 Consult [01-proven-platforms.md](./references/01-proven-platforms.md) for exact URLs, verification gates, and post-signup actions. Skip any platform the user deselected in Phase 0.
 
-### MANDATORY Auto-Email Execution Rule (Magic Sign-In Links AND OTP Codes)
-Whenever Email Mode is **VPS SSH (`vps_mail_ssh.py`)**, **Auto-IMAP (`check_inbox.py`)**, or **Connected Mail CLI/MCP**, you MUST handle **both** OTP codes **and** magic sign-in / confirmation links **100% autonomously**:
-1. **NEVER stop and tell the user "open your inbox and click the sign-in link"** when you already have SSH, IMAP, or Mail MCP access! Many platforms (especially **Substack**, **Medium**, **Hashnode**, **Pinterest**, **SpeakerDeck**, **Flickr**, **SoundCloud**, **Vocal.media**, **Mastodon**, **Discord**, **Dev.to**, and **Note.com**) send a **magic sign-in link or activation URL** rather than a 6-digit code.
-2. Immediately after submitting the signup form, poll the inbox with `--wait 45`:
-   ```bash
-   # If using VPS SSH Direct Maildir:
-   python <skill_dir>/scripts/vps_mail_ssh.py read --domain "<yourdomain.com>" --mailbox "<chosen_mailbox>" substack --wait 45 --env <output_dir>/.env.ssh
-   # If using Auto-IMAP:
-   python <skill_dir>/scripts/check_inbox.py substack --wait 45 --env <output_dir>/.env.mail
-   ```
-3. **Auto-act on what arrives:**
-   - **If `PRIMARY_ACTION_OR_MAGIC_URL` / `ACTION_URLS` is returned (magic sign-in or confirmation link):** Immediately **navigate the active Chrome signup tab directly to that extracted URL yourself** (do not echo sensitive tokens in chat if unnecessary — simply open the URL in Chrome and carry right on with profile setup and publishing!).
-   - **If `NUMERIC_CODES` is returned (OTP code):** Type the code directly into the open verification input box in Chrome.
-4. **Auto-publish by default:** Publish the prepared brand post/article live so the public Dofollow URL returns `HTTP 200` for `Organization.sameAs` and tracking (do NOT stop at unpublished drafts unless the user explicitly asked for draft-only review in Phase 0).
+### Email Verification Execution (Claude-Safe Browser Webmail Tab + Direct CLI Mode)
+Many platforms (**Substack**, **Medium**, **Hashnode**, **Pinterest**, **SpeakerDeck**, **Flickr**, **SoundCloud**, **Vocal.media**, **Mastodon**, **Discord**, **Dev.to**, **Note.com**) send a **magic sign-in link or confirmation URL** rather than a 6-digit code, and users who provide VPS SSH access often do **not** have a separate `/webmail` password. Handle email verification cleanly according to your agent runtime:
+
+1. **In Claude (`Claude in Chrome` / Claude Code — where platform safety rules leave clicking sign-in links & entering verification codes to the human account owner):**
+   - **Do NOT ask the user to log into `https://<domain>/webmail` with a password they don't have, and do NOT argue about verification policies.**
+   - Make sure the local read-only **Live Browser Webmail tab** was launched in Phase 1 (`vps_mail_ssh.py web --domain "<yourdomain.com>" --mailbox "<chosen_mailbox>" --daemon` or `check_inbox.py --web --daemon`). Because `--daemon` outputs **zero** email bodies, codes, or sign-in tokens to your CLI stdout, launching that local viewer tab for the user is 100% safe and keeps all verification links strictly inside the user's own Chrome window.
+   - Right after submitting a signup form, hand off in **one crisp sentence**:
+     > *"Click **`Open Verification / Sign-In Link`** on the new `<Platform>` email in your **Live Inbox** Chrome tab (auto-refreshes every 6s), then reply `done`."*
+2. **In runtimes that permit automated CLI inbox verification (e.g., Antigravity with Playwright + IMAP/SSH):**
+   - Poll with `--wait 45` (`vps_mail_ssh.py read ... <platform> --wait 45` or `check_inbox.py <platform> --wait 45`) and navigate Chrome to `PRIMARY_ACTION_OR_MAGIC_URL` or enter `NUMERIC_CODES` directly.
+3. **Auto-publish by default:** Once verified, publish the prepared brand post/article live so the public Dofollow URL returns `HTTP 200` for `Organization.sameAs` and tracking (do NOT stop at unpublished drafts unless the user explicitly asked for draft-only review in Phase 0).
 
 ### Standard Pause-and-Wait Handoff Rules (ONLY When Not Delegated)
 Pause and ask the user **only** for checks that were NOT delegated to the agent:

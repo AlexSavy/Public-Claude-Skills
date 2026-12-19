@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Universal Read-Only Website Error, Anti-AI, SEO/Index, Cannibalization, EXIF/Neural, Server/Mail & PageSpeed Auditor.
 
-CMS-agnostic (WordPress, Joomla, Hugo, Webflow, Shopify, Next.js, Static/Custom) and cross-platform
+CMS-agnostic (WordPress, Shopify, Webflow, Next.js, Joomla, Drupal, Static/Custom) and cross-platform
 (Windows, macOS, Linux) Python 3.10+ scanner for Claude Code & Antigravity.
 
 STRICT READ-ONLY GUARANTEE:
@@ -813,10 +813,10 @@ def detect_cms_signature(raw_html: str, headers: dict) -> str:
         return "Shopify"
     if "data-wf-site=" in low or "webflow" in low and "w-nav" in low:
         return "Webflow"
-    if 'name="generator" content="hugo' in low:
-        return "Hugo (Static SSG)"
     if "/_next/static/" in low or "__next_data__" in low:
         return "Next.js"
+    if 'name="generator" content="astro' in low:
+        return "Astro / Static Framework"
     if "drupal" in low or "x-drupal-cache" in headers:
         return "Drupal"
     if "php" in powered:
@@ -894,12 +894,13 @@ def run_audit(args) -> AuditCollector:
                "No duplicated apex domain suffix in DNS zone",
                f"{apex}.{apex} returns NXDOMAIN as expected.")
 
-    # Mail DNS checks (Section 12)
+    # External Email DNS checks (Section 12 — zero credentials required)
+    sec12 = "12. Domain Email DNS & Contact Address Health"
     mx_res = doh_resolve(apex, "MX")
     mx_records = [ans.get("data", "") for ans in mx_res.get("Answer", []) if ans.get("type") == 15]
     txt_res = doh_resolve(apex, "TXT")
     txt_records = [ans.get("data", "").strip('"') for ans in txt_res.get("Answer", []) if ans.get("type") == 16]
-    spf_list = [t for t in txt_records if "v=spf1" in t.lower()]
+    spf_list = [t for t in txt_records if t.lower().lstrip().startswith("v=spf1")]
     dmarc_res = doh_resolve(f"_dmarc.{apex}", "TXT")
     dmarc_list = [ans.get("data", "").strip('"') for ans in dmarc_res.get("Answer", []) if "v=dmarc1" in ans.get("data", "").lower()]
 
@@ -911,6 +912,23 @@ def run_audit(args) -> AuditCollector:
             if "p=" in val:
                 dkim_found.append((sel, len(val)))
 
+    # Verify that primary MX target host actually resolves to an IP (not dead/NXDOMAIN)
+    mx_host_dead = []
+    if mx_records:
+        first_mx_parts = mx_records[0].split()
+        mx_target = first_mx_parts[-1].rstrip(".") if first_mx_parts else ""
+        if mx_target and mx_target != ".":
+            mx_a = doh_resolve(mx_target, "A")
+            mx_aaaa = doh_resolve(mx_target, "AAAA")
+            if not mx_a.get("Answer") and not mx_aaaa.get("Answer"):
+                mx_host_dead.append(f"MX target '{mx_target}' has no A/AAAA DNS record")
+
+    spf_errors = []
+    if len(spf_list) > 1:
+        spf_errors.append(f"Multiple v=spf1 records ({len(spf_list)}) cause permanent SPF PermError")
+    if any("+all" in s.lower() for s in spf_list):
+        spf_errors.append("SPF contains '+all' (allows anyone on the internet to spoof your domain!)")
+
     mail_missing = []
     if not mx_records:
         mail_missing.append("MX")
@@ -921,24 +939,23 @@ def run_audit(args) -> AuditCollector:
     if not dkim_found:
         mail_missing.append("DKIM (common selectors)")
 
-    if not mail_missing:
-        ac.add("12. Domain Mailboxes & Deliverability", "P0", "OK",
-               "Domain email authentication DNS records (MX, SPF, DKIM, DMARC)",
+    if not mail_missing and not mx_host_dead and not spf_errors:
+        ac.add(sec12, "P0", "OK",
+               "Public email authentication DNS (MX host resolution, single SPF, DKIM, DMARC)",
                f"MX: {mx_records[0]} | SPF: {spf_list[0][:70]} | DMARC: {dmarc_list[0][:60]} | DKIM selectors: {[s for s, _ in dkim_found]}")
     else:
-        ac.add("12. Domain Mailboxes & Deliverability", "P0", "FAIL" if ("MX" in mail_missing or "SPF (v=spf1)" in mail_missing) else "WARN",
-               "Domain email authentication DNS records (MX, SPF, DKIM, DMARC)",
-               f"Missing or undetected records: {', '.join(mail_missing)} (found MX={mx_records}, SPF={spf_list}, DMARC={dmarc_list}, DKIM={dkim_found})",
-               "Without valid MX, SPF, 2048-bit DKIM, and DMARC records, contact-form notifications and business replies are rejected by Gmail/Outlook (550-5.7.26) or routed to Spam, and attackers can spoof your domain.",
-               "Publish complete mail DNS records (`MX`, `TXT v=spf1`, 2048-bit RSA `TXT <selector>._domainkey`, and `TXT _dmarc`) and verify propagation on 8.8.8.8 before sending form emails. (If using a custom DKIM selector name, verify that selector manually.)",
-               "MX, SPF, DKIM, and DMARC resolve publicly and pass authentication in Gmail 'Show original'.")
+        is_hard_fail = bool(mx_host_dead or spf_errors or "MX" in mail_missing or "SPF (v=spf1)" in mail_missing)
+        ac.add(sec12, "P0" if is_hard_fail else "P1", "FAIL" if is_hard_fail else "WARN",
+               "Public email authentication DNS (MX, single SPF, DKIM, DMARC)",
+               f"Missing/undetected: {mail_missing or 'none'} | SPF errors: {spf_errors or 'none'} | MX host errors: {mx_host_dead or 'none'}",
+               "Broken MX targets, duplicate `v=spf1` records (`PermError`), or missing SPF/DKIM/DMARC records cause Gmail/Outlook to reject contact-form emails (550-5.7.26) or allow domain spoofing.",
+               "Publish valid `MX` records pointing to a resolvable mail host, merge SPF into **one** `TXT v=spf1 ... ~all` record, configure 2048-bit `DKIM`, and add `TXT _dmarc` (`v=DMARC1; p=none;` or `quarantine`/`reject`).",
+               "MX, single SPF, DKIM, and DMARC resolve cleanly on public DNS (8.8.8.8 / 1.1.1.1).")
 
-    ac.add("12. Domain Mailboxes & Deliverability", "P0", "MANUAL",
-           "Live end-to-end inbound & outbound mailbox delivery test",
-           "Requires sending one external test email to your domain contact address (e.g., info@<domain>) and submitting a live form notification check.",
-           "DNS records alone do not guarantee mail delivery if local MTA routing (Postfix/Exim/Dovecot), Remote Mail Exchanger settings (when using Google Workspace/M365), or mailbox permissions are misconfigured.",
-           "Send an inbound test email from a separate external account (never from the same Gmail address that receives the forwarder, because Gmail deduplicates identical Message-IDs!) and verify outbound contact-form emails land in Inbox with SPF=PASS, DKIM=PASS, DMARC=PASS.",
-           "Both inbound and outbound domain emails arrive in Inbox without 550 errors or Spam placement.")
+    ac.add(sec12, "P2", "INFO",
+           "Optional owner self-check before paid traffic: 1 test contact-form submission",
+           "External email DNS was verified automatically without requiring mailbox credentials. Before launching ads, send 1 test inquiry via your contact form to confirm it lands in Inbox (not Spam).",
+           "Informational pre-launch reminder only (no mailbox access needed by this auditor).")
 
     # SSL check
     ssl_info = inspect_ssl_cert(host)
@@ -1007,13 +1024,26 @@ def run_audit(args) -> AuditCollector:
                "Add `Strict-Transport-Security: max-age=31536000; includeSubDomains`, `X-Content-Type-Options: nosniff`, and `Referrer-Policy: strict-origin-when-cross-origin` in Nginx, Apache `.htaccess`, Cloudflare Transform Rules, or `vercel.json` / `netlify.toml`.",
                "`curl -sI https://<domain>/` returns all three security headers.")
 
-    # Sensitive path exposure probes (/.env, /.git/HEAD, /data/leads.jsonl, /wp-config.php.bak)
+    # Sensitive path & directory-listing exposure probes
     exposed_paths = []
     for probe_p in ("/.env", "/.git/HEAD", "/data/leads.jsonl", "/wp-config.php.bak"):
         pr = http_fetch(f"{origin}{probe_p}", follow_redirects=False, timeout=7.0, max_bytes=4096)
         txt_p = pr["body"].decode("utf-8", errors="ignore")
         if pr["status"] == 200 and txt_p and not txt_p.lstrip().lower().startswith(("<!doctype html", "<html")):
             exposed_paths.append(f"{probe_p} (HTTP 200!)")
+    dir_listings = []
+    for dp_probe in ("/assets/", "/images/", "/uploads/", "/wp-content/uploads/"):
+        dr = http_fetch(f"{origin}{dp_probe}", follow_redirects=False, timeout=6.0, max_bytes=8192)
+        dtxt = dr["body"].decode("utf-8", errors="ignore")
+        if dr["status"] == 200 and "<title>index of /" in dtxt.lower():
+            dir_listings.append(dp_probe)
+    if dir_listings:
+        ac.add("11. Server, DNS, SSL & Deployment", "P1", "FAIL",
+               "Public directory indexing disabled ('Index of /')",
+               f"Open directory listings exposed on: {', '.join(dir_listings)}",
+               "Exposed 'Index of /' directory listings allow scrapers and attackers to enumerate every uploaded media file and internal asset.",
+               "Disable directory indexing (`Options -Indexes` in Apache `.htaccess` or `autoindex off;` in Nginx).",
+               "Asset and upload folders return `403/404` instead of 'Index of /' listings.")
     if exposed_paths:
         ac.add("2. Forms, Modals & Data Security", "P0", "FAIL",
                "Protection of sensitive server files (.env, .git, lead storage, config backups)",
@@ -1051,7 +1081,7 @@ def run_audit(args) -> AuditCollector:
                    "404 error template meta & canonical hygiene",
                    f"HTTP 404 status returned, but 404 template has: {', '.join(issues_404)}",
                    "Canonical or hreflang tags on 404 pages send conflicting signals to search crawlers.",
-                   "Update your `404` template (WordPress `404.php` / SEO plugin, Joomla error template, Hugo `layouts/404.html`, or static `404.html`) to output `<meta name=\"robots\" content=\"noindex, nofollow\">` and omit `<link rel=\"canonical\">` and `hreflang`.",
+                   "Update your `404` template (WordPress `404.php` / SEO plugin, Shopify `404.liquid`, Next.js `not-found`, Joomla error template, or static `404.html`) to output `<meta name=\"robots\" content=\"noindex, nofollow\">` and omit `<link rel=\"canonical\">` and `hreflang`.",
                    "404 responses return HTTP 404, include `noindex`, and contain no canonical or hreflang tags.")
     else:
         ac.add("8. Indexing Readiness, Meta & Schema.org", "P0", "FAIL",
@@ -1221,7 +1251,7 @@ def run_audit(args) -> AuditCollector:
                "Missing or unreachable XML Sitemap (/sitemap.xml)",
                f"/sitemap.xml returned HTTP {sm_resp['status']}",
                "Without an XML sitemap, search engines discover deep or updated pages significantly slower.",
-               "Enable XML sitemaps in your CMS (Yoast / Rank Math / WordPress core, Joomla SEO plugin, Hugo built-in sitemap, Shopify/Webflow auto-sitemap) and declare it in `/robots.txt` and Google Search Console.",
+               "Enable XML sitemaps in your CMS (Yoast / Rank Math / WordPress core, Shopify/Webflow auto-sitemap, Next.js `sitemap.ts`, or Joomla SEO plugin) and declare it in `/robots.txt` and Google Search Console.",
                "`/sitemap.xml` returns `200 OK` with canonical indexable URLs.")
 
     dedup_sm = list(dict.fromkeys(sm_urls))
@@ -1263,6 +1293,7 @@ def run_audit(args) -> AuditCollector:
     pwa_promised_without_manifest = []
     secret_leaks = []
     sameas_urls: set[str] = set()
+    mailto_emails: collections.OrderedDict[str, str] = collections.OrderedDict()
     raster_assets: collections.OrderedDict[str, str] = collections.OrderedDict()
     incoming_main_links: collections.Counter[str] = collections.Counter()
     hreflang_map: dict[str, dict[str, str]] = {}
@@ -1421,7 +1452,12 @@ def run_audit(args) -> AuditCollector:
                     if target_attr != "_blank":
                         go_missing_blank.append(f"{p_path} -> {href}")
 
-            if href.startswith(("mailto:", "tel:", "javascript:")):
+            if href.lower().startswith("mailto:"):
+                raw_addr = urllib.parse.unquote(href[7:].split("?", 1)[0]).strip()
+                if "@" in raw_addr:
+                    mailto_emails.setdefault(raw_addr.lower(), p_path)
+                continue
+            if href.startswith(("tel:", "javascript:")):
                 continue
 
             full_link = urllib.parse.urljoin(page_url, href)
@@ -1680,7 +1716,7 @@ def run_audit(args) -> AuditCollector:
                "Schema.org JSON-LD syntax validity & zero double-escaping",
                f"JSON-LD / ARIA issues: {bad_jsonld[:5]}",
                "Malformed JSON-LD or double-serialized strings (`\"\\\"...\\\"\"`, `\\u0026`) invalidate structured data in Google Rich Results and AI entity graphs.",
-               "Serialize the entire JSON-LD `@graph` once as a structured dictionary/object (in WordPress SEO plugins, Joomla schema plugins, or Hugo `dict | jsonify` without pre-escaping individual fields).",
+               "Serialize the entire JSON-LD `@graph` once as a structured dictionary/object (in WordPress SEO plugins, Shopify/Next.js `JSON.stringify`, or Joomla schema plugins without pre-escaping individual fields).",
                "All `application/ld+json` blocks parse cleanly with zero syntax errors or double-escaped quotes.")
     else:
         ac.add("8. Indexing Readiness, Meta & Schema.org", "P0", "OK",
@@ -1882,7 +1918,7 @@ def run_audit(args) -> AuditCollector:
                "Malformed %2b encoding in Google Fonts URL (causes HTTP 400)",
                "; ".join(font_pct2b_hits[:4]),
                "URL-encoding `+` into `%2b` inside Google Fonts stylesheet links causes Google's CDN to return HTTP 400, breaking custom typography across the site.",
-               "Render Google Fonts `<link>` URLs unescaped (e.g., `safeURL` in Hugo or literal `+` in WordPress/HTML) or self-host `.woff2` font files.",
+               "Render Google Fonts `<link>` URLs with literal `+` characters (unescaped in your CMS/template) or self-host `.woff2` font files.",
                "All webfont stylesheet requests return `200 OK` and `document.fonts.size > 0`.")
 
     if pub_free_hits or pref_source_subfolder_hits:
@@ -1912,6 +1948,32 @@ def run_audit(args) -> AuditCollector:
                "Inline `<svg>` tags without explicit `width`/`height` attributes can explode to full-viewport width before CSS loads (FOUC/CLS), and Windows renders Unicode flag emojis as two-letter country codes (`US`, `DE`).",
                "Add explicit `width` and `height` attributes to every inline `<svg>` and replace Unicode flag emojis in language/country switchers with crisp inline SVG icons.",
                "Every `<svg>` declares `width` and `height`, and country flags render identically on Windows, macOS, iOS, and Android.")
+
+    # On-page mailto: domain MX check (Section 12 — zero credentials required)
+    if mailto_emails:
+        bad_mailtos = []
+        checked_mail_domains: dict[str, bool] = {}
+        for addr, found_p in list(mailto_emails.items())[:15]:
+            mdom = addr.split("@", 1)[-1].strip().rstrip(".")
+            if not mdom or "." not in mdom:
+                bad_mailtos.append(f"{addr} (invalid domain on {found_p})")
+                continue
+            if mdom not in checked_mail_domains:
+                m_mx = doh_resolve(mdom, "MX")
+                checked_mail_domains[mdom] = bool(m_mx.get("Answer"))
+            if not checked_mail_domains[mdom]:
+                bad_mailtos.append(f"{addr} -> domain '{mdom}' has NO MX records (on {found_p})")
+        if bad_mailtos:
+            ac.add(sec12, "P0", "FAIL",
+                   "On-page mailto: contact email domain MX validity",
+                   "; ".join(bad_mailtos[:5]),
+                   "Publishing a contact email on a domain without MX records (or with a domain typo) causes all customer emails to bounce immediately.",
+                   "Fix the email domain typo on your contact links or configure valid `MX` records for that domain.",
+                   "Every `mailto:` address displayed on the site belongs to a domain with live `MX` records.")
+        else:
+            ac.add(sec12, "P1", "OK",
+                   "On-page mailto: contact email domain MX validity",
+                   f"Verified {len(mailto_emails)} published `mailto:` address(es) — all domains have active MX records.")
 
     # Favicon & PWA
     fav_r = http_fetch(f"{origin}/favicon.ico")

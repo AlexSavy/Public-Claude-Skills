@@ -22,8 +22,8 @@ Single-task, **CMS-agnostic**, **100% Read-Only** **final pre-production Release
   8. **Indexing Readiness, Meta & Schema.org (`JSON-LD`):** Production `noindex` leaks, single `<head>`, self-referencing `canonical`, live `Googlebot` / `Bingbot` / `OAI-SearchBot` WAF challenge probes, `sitemap.xml` `<lastmod>` authenticity, `JSON-LD` double-escaping, live `Organization.sameAs`, reciprocal `hreflang`, and true HTTP `404` templates.
   9. **Index Analysis & Cannibalization Matrix (`[P0]`):** Live `site:` Index Bloat / Index Gap comparison, pairwise **On-Page `Title` & `H1` Jaccard Cannibalization Matrix (`>=60%`)**, and optional Google Search Console `Query × Page` CSV analysis (`--gsc-csv`).
   10. **`robots.txt`, `llms.txt` & AI Crawlers:** `Disallow + meta noindex` conflict detection, explicit AI search bot rules (`OAI-SearchBot`, `ChatGPT-User`, `PerplexityBot`, `Claude-SearchBot`), `Content-Signal`, and `/llms.txt` + `/llms-full.txt` (`200 OK`, `text/plain`).
-  11. **Server, DNS, SSL & Deployment:** Cross-platform Google DoH DNS checks (`A`, `NS`, duplicated `domain.tld.domain.tld` zone bug), SSL expiry, single-hop `301/308` redirects (`http://`, `www`, `/index.html`), and HTTP security headers (`HSTS`, `nosniff`, `Referrer-Policy`).
-  12. **Domain Mailboxes & Deliverability:** Live DNS verification of `MX`, `SPF`, `DKIM` (common selectors), and `DMARC` + E2E inbound/outbound delivery checklist.
+  11. **Server, DNS, SSL & HTTP Infrastructure:** Cross-platform Google DoH DNS checks (`A`, `NS`, duplicated `domain.tld.domain.tld` zone bug), SSL expiry, single-hop `301/308` redirects (`http://`, `www`, `/index.html`), HTTP security headers (`HSTS`, `nosniff`, `Referrer-Policy`), directory-listing protection (`Index of /`), and Gzip/Brotli compression.
+  12. **Domain Email DNS & Contact Address Health (Zero Credentials Needed):** Live external DNS verification of `MX` host resolution, single-record `SPF` (`PermError` & `+all` checks), `DKIM` (common selectors), `DMARC`, and live `MX` verification for every `mailto:` address published on the site.
   13. **PageSpeed Insights, Console & Code Security:** Live Google PageSpeed Insights API (`Mobile` + `Desktop` scores, `LCP`, `CLS`, `TBT`, transfer weight, render-blocking count) and redacted client-side secret-leak scanning.
 - **Two Structured `.md` Deliverables + Chat Summary on Every Run:**
   1. **Executive Chat Summary** highlighting the Release Verdict (`GO / CONDITIONAL GO / NO-GO`), `P0/P1/WARN` counts, and key findings by category;
@@ -33,7 +33,7 @@ Single-task, **CMS-agnostic**, **100% Read-Only** **final pre-production Release
 
 > **Single-Task Scope (`1 skill = 1 task`):** Final 100% Read-Only pre-launch / pre-production Release Gate before going live (technical, Anti-AI, SEO/index, cannibalization, EXIF/C2PA, server/mail, and PageSpeed). Never modifies remote or local website files.
 >
-> **CMS Compatibility:** Auto-detects and supports **WordPress** (Yoast / Rank Math), **Joomla**, **Hugo**, **Webflow**, **Shopify**, **Next.js**, **Drupal**, and any custom/static web stack.
+> **CMS Compatibility:** Auto-detects and supports **WordPress** (Yoast / Rank Math), **Shopify**, **Webflow**, **Next.js / React**, **Joomla**, **Drupal**, and any custom/static web stack — requiring only a public URL (zero server or mailbox access needed).
 >
 > **Language Policy:** All skill files, prompts, CLI commands, chat summaries, and generated `.md` reports are strictly in **English** (while auditing target websites in any language).
 
@@ -120,7 +120,7 @@ pre-launch-site-auditor/
 ├── references/
 │   ├── 01-checklist-106-rules.md               # All 106 pre-launch checks across 13 universal sections
 │   ├── 02-exif-and-ai-media-guide.md           # Read-Only EXIF (NO_META/HAS_META), C2PA & AI-image forensics
-│   └── 03-cms-remediation-guide.md             # WordPress, Joomla, Hugo, Webflow, Shopify & Nginx/Apache fixes
+│   └── 03-cms-remediation-guide.md             # WordPress, Shopify, Webflow, Next.js, Joomla & Nginx/Apache fixes
 ├── scripts/
 │   ├── check_env.py                            # OS, WSL2, Python, Chrome & browser-driver preflight check
 │   ├── audit_site.py                           # Zero-dependency 13-section Read-Only scanner & .md generator

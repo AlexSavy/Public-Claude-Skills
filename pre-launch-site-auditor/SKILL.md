@@ -4,19 +4,19 @@ description: >-
   CMS-agnostic, 100% Read-Only Final Pre-Production Release Gate & Pre-Launch Site
   Auditor for Claude Code and Antigravity (Windows, macOS, Linux). Designed as the last
   verification check before deploying or launching a website to production (works with
-  WordPress, Joomla, Hugo, Webflow, Shopify, Next.js, and any custom/static site). Runs
+  WordPress, Shopify, Webflow, Next.js, Joomla, Drupal, and any custom/static site). Runs
   106 universal checks across 13 sections — technical links/redirects, forms/security,
   mobile/Safari UX, media/EXIF/C2PA neural detection, Anti-AI forensics (em-dash overuse,
   LLM list formatting, hidden Unicode watermarks, sentence burstiness, Zipf stuffing,
   vibecoding leaks, visual AI-slop, hallucinated links), indexing/Schema, cannibalization,
-  robots.txt/llms.txt, DNS/SSL/mail deliverability, and PageSpeed — without modifying any
+  robots.txt/llms.txt, DNS/SSL/email authentication, and PageSpeed — without modifying any
   site or image files, then delivers a concise GO/NO-GO chat summary plus comprehensive
   Markdown owner/developer remediation reports.
 ---
 
 # Pre-Launch Site Auditor (`pre-launch-site-auditor`)
 
-Portable, **CMS-agnostic**, **100% Read-Only** **final pre-production verification & Release Gate (`GO / CONDITIONAL GO / NO-GO`)** skill for **Claude Code** and **Antigravity** across Windows, macOS, and Linux. Run this as the **last check before deploying or launching any website to production** (works out of the box on **WordPress**, **Joomla**, **Hugo**, **Webflow**, **Shopify**, **Next.js**, and any custom or static site) — executing **106 universal checks across 13 sections** with zero `pip install` dependencies required.
+Portable, **CMS-agnostic**, **100% Read-Only** **final pre-production verification & Release Gate (`GO / CONDITIONAL GO / NO-GO`)** skill for **Claude Code** and **Antigravity** across Windows, macOS, and Linux. Run this as the **last check before deploying or launching any website to production** (works out of the box on **WordPress**, **Shopify**, **Webflow**, **Next.js**, **Joomla**, **Drupal**, and any custom or static site) — executing **106 universal checks across 13 sections** from a single public URL with **zero server/mailbox credentials and zero `pip install` dependencies required**.
 
 > **Single-Task Scope (`1 skill = 1 task`):** Runs the final Read-Only pre-launch release audit before deploying a website to production (technical, UX/Safari, SEO/indexing, cannibalization, Anti-AI, EXIF/C2PA, server/mail, and PageSpeed), outputting a concise `GO / NO-GO` executive summary in chat plus full Markdown owner/developer remediation guides.
 > **Language Policy:** Conduct all prompts, environment summaries, CLI commands, chat executive summaries, and generated `.md` audit/remediation reports strictly in **English** (while accurately auditing target websites written in any language — EN, DE, FR, ES, PL, UK, etc.).
@@ -70,7 +70,7 @@ python "<skill_dir>/scripts/audit_site.py" --url "https://example.com" --output 
 
 *(Optional flags: `--gsc-csv path/to/gsc.csv`, `--old-names "OldBrand,StarterTheme"`, `--max-pages 80`, `--max-images 60`, `--skip-pagespeed`.)*
 
-`audit_site.py` automatically fingerprints the site's CMS (**WordPress**, **Joomla**, **Hugo**, **Webflow**, **Shopify**, **Next.js**, **Drupal**, or **Custom/Static**) and audits all **13 sections** ([01-checklist-106-rules.md](./references/01-checklist-106-rules.md)):
+`audit_site.py` automatically fingerprints the site's stack (**WordPress**, **Shopify**, **Webflow**, **Next.js**, **Joomla**, **Drupal**, or **Custom/Static**) and audits all **13 sections** externally with zero server access required ([01-checklist-106-rules.md](./references/01-checklist-106-rules.md)):
 1. **Links, CTAs & Redirects:** dead `href="#"` placeholders, `%22` quote serialization leaks, `<main>` orphan pages, generic `'click here'` anchors, and (when present) outbound `/go/` / `/out/` `302` + `X-Robots-Tag: noindex` + `rel="nofollow sponsored"` + `target="_blank"`.
 2. **Forms, Modals & Data Security:** unexpected `input[type=password]` on public pages (Google Safe Browsing risk), pre-checked GDPR checkboxes, `<aside role="dialog">` ARIA errors, and public exposure probes on `/.env`, `/.git/HEAD`, `/data/leads.jsonl`, `/wp-config.php.bak`.
 3. **Layout, Mobile UX (`320–1440px`) & Safari/WebKit:** inline `<svg>` `width/height`, Windows-breaking Unicode flag emojis, and automatic `viewport_probe.py` checks (`320/375/768/1024/1440px` horizontal overflow, `375×812` H1 + CTA above the fold, `<16px` iOS Safari input auto-zoom, `<12px` microtext, desktop visibility of mobile sticky bars, JS Console & Network `>=400` errors).
@@ -89,8 +89,8 @@ python "<skill_dir>/scripts/audit_site.py" --url "https://example.com" --output 
 8. **Indexing Readiness, Meta & Schema.org:** `noindex` checks (`<meta>` + `X-Robots-Tag`), single `<head>`, self-referencing `canonical` & trailing-slash parity, live `Googlebot` / `Bingbot` / `OAI-SearchBot` WAF probes, `sitemap.xml` validity & non-stamped `<lastmod>`, `Title`/`Description` lengths, `JSON-LD` double-escaping, `BreadcrumbList` on `/`, live `Organization.sameAs`, reciprocal `hreflang` + `x-default`, and true HTTP `404` hygiene.
 9. **Index Analysis & Cannibalization (`[P0]`):** pairwise **On-Page Title & H1 Cannibalization Matrix** (exact duplicates + Jaccard overlap `>= 60%`) + optional GSC `Query × Page` impression-splitting analysis.
 10. **`robots.txt`, `llms.txt` & AI Crawlers:** `Disallow: /` check, own-domain `Sitemap:`, `Disallow + meta noindex` conflict detection, AI citation bots (`OAI-SearchBot`, `ChatGPT-User`, `PerplexityBot`, `Claude-SearchBot`), `Content-Signal`, and `/llms.txt` + `/llms-full.txt` (`200 OK`, `text/plain`).
-11. **Server, DNS, SSL & Deployment:** Google DoH DNS resolution (`A`, `NS`, duplicated `domain.tld.domain.tld` zone check), SSL expiry (`>=14` days), single-hop `301/308` canonical redirects (`http://`, `www`, `/index.html`), and HTTP security headers (`HSTS`, `nosniff`, `Referrer-Policy`).
-12. **Domain Mailboxes & Deliverability:** live DNS verification of `MX`, `SPF (v=spf1)`, `DMARC (_dmarc)`, and common `DKIM` selectors + manual E2E inbound/outbound checklist.
+11. **Server, DNS, SSL & HTTP Infrastructure:** Google DoH DNS resolution (`A`, `NS`, duplicated `domain.tld.domain.tld` zone check), SSL expiry (`>=14` days), single-hop `301/308` canonical redirects (`http://`, `www`, `/index.html`), HTTP security headers (`HSTS`, `nosniff`, `Referrer-Policy`), directory-listing block (`Index of /`), response compression, and version-header hygiene.
+12. **Domain Email DNS & Contact Address Health (Zero Inbox Credentials Needed):** live public DNS verification of `MX` host resolution, single-record `SPF (v=spf1)` syntax (`PermError` & `+all` spoofing checks), `DMARC (_dmarc)`, common `DKIM` selectors, and live `MX` validation of every `mailto:` contact address displayed on the website — plus an optional owner reminder (or interactive Pause-and-Wait test if requested) for live contact-form inbox delivery.
 13. **PageSpeed Insights, Console & Code Security:** Google PageSpeed Insights API (`mobile` + `desktop` scores, `LCP`, `CLS`, `TBT`, byte weight, render-blocking resources) and redacted client-side secret-leak detection.
 
 ---
@@ -107,7 +107,7 @@ Immediately after `audit_site.py` finishes, run two quick Read-Only enrichments 
      - Mobile drawer opens without WebKit `backdrop-filter` clipping and closes on `Escape`;
      - Modals trap `Tab` focus and close on `Escape`;
      - Interactive calculators/filters handle `0`, negative numbers, empty inputs, and `Reset` cleanly without `375px` overflow;
-     - Tailor CMS-specific fix instructions in `AUDIT_REPORT_<domain>_<date>.md` and `FIX_SPEC_<domain>_<date>.md` using [03-cms-remediation-guide.md](./references/03-cms-remediation-guide.md) (e.g., exact WordPress, Joomla, Hugo, Webflow, Shopify, Nginx, or Apache steps).
+     - Tailor CMS-specific fix instructions in `AUDIT_REPORT_<domain>_<date>.md` and `FIX_SPEC_<domain>_<date>.md` using [03-cms-remediation-guide.md](./references/03-cms-remediation-guide.md) (e.g., exact WordPress, Shopify, Webflow, Next.js, Joomla, Nginx, or Apache steps).
 
 ---
 

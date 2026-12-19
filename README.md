@@ -15,7 +15,7 @@ Every skill in this repository follows four core principles:
 | Skill Folder | Single Task | CMS Compatibility | Guide |
 | :--- | :--- | :--- | :--- |
 | [`brand-visibility-seeder/`](./brand-visibility-seeder/) | Build a verified off-page brand entity graph across up to 40 selectable platforms + domain ownership proofs + `Organization.sameAs` JSON-LD | WordPress, Joomla, Hugo, Webflow, Shopify, cPanel/Static | [README](./brand-visibility-seeder/README.md) |
-| [`pre-launch-site-auditor/`](./pre-launch-site-auditor/) | Final pre-production Read-Only Release Gate (`GO / NO-GO`) across 13 sections & 106 checks (technical, UX/Safari, Anti-AI, SEO/index, cannibalization, EXIF/C2PA, server/mail & PageSpeed) before deploying to production | WordPress, Joomla, Hugo, Webflow, Shopify, Next.js, Static | [README](./pre-launch-site-auditor/README.md) |
+| [`pre-launch-site-auditor/`](./pre-launch-site-auditor/) | Final pre-production Read-Only Release Gate (`GO / NO-GO`) across 13 sections & 106 checks (technical, UX/Safari, Anti-AI, SEO/index, cannibalization, EXIF/C2PA, DNS/SSL/email DNS & PageSpeed) before deploying to production | WordPress, Shopify, Webflow, Next.js, Joomla, Custom/Static | [README](./pre-launch-site-auditor/README.md) |
 
 ---
 

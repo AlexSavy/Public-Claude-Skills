@@ -1,6 +1,6 @@
 # Pre-Launch Website Audit & Anti-AI Checklist (106 Checks Across 13 Sections)
 
-> Complete final pre-production reference catalog for `pre-launch-site-auditor`. Every rule is **CMS-agnostic** (applies across **WordPress**, **Joomla**, **Hugo**, **Webflow**, **Shopify**, **Next.js**, and custom static/dynamic stacks) and operates in **100% Read-Only Mode**.
+> Complete final pre-production reference catalog for `pre-launch-site-auditor`. Every rule is **CMS-agnostic** (applies across **WordPress**, **Shopify**, **Webflow**, **Next.js**, **Joomla**, **Drupal**, and custom static/dynamic stacks) and runs externally in **100% Read-Only Mode** without requiring server or mailbox credentials.
 
 ---
 
@@ -168,22 +168,22 @@
 | `88` | **[P1]** | **HTTP security headers (`HSTS`, `nosniff`, `Referrer-Policy`)** | HTTPS responses include `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, and `Referrer-Policy: strict-origin-when-cross-origin`. |
 | `89` | **[P1]** | **Tiered `Cache-Control`, compression & asset fingerprinting** | Brotli/Gzip compression enabled; HTML/XML/TXT/JSON use short TTLs (`0–300s`) for instant content updates, while fingerprinted CSS/JS/WebP/WOFF2 assets use 1-year `immutable` caching. |
 | `90` | **[P1]** | **Scanner & dotfile blocking (`.git`, `.env`, `*.bak`, unused `/wp-login.php`)** | Automated vulnerability probes to `/.git/`, `/.env`, `*.bak`, or unused CMS admin endpoints on static sites are rejected cleanly (`403/404`). |
-| `91` | **[P1]** | **Reverse-proxy / form-microservice resilience** | Self-hosted API/form daemons run under a process supervisor (`systemd` / PM2 / Docker `restart: always`) on non-conflicting local ports and handle `Expect: 100-continue` cleanly. |
-| `92` | **[P1]** | **Cron job hygiene & automated SSL renewal timer** | Scheduled tasks contain no stale jobs from retired projects while `certbot.timer` / ACME auto-reload hooks are active. |
-| `93` | **[P2]** | **Clean production asset build & minification** | CSS/JS changes are compiled through the active build pipeline (Vite / Webpack / Hugo Pipes / CMS asset bundler) with minification enabled and dead static duplicates removed. |
+| `91` | **[P1]** | **Public directory listing disabled (`Index of /`)** | Probing common asset directories (`/assets/`, `/images/`, `/uploads/`, `/wp-content/uploads/`) returns `403/404` or a clean index rather than exposing raw `"Index of /"` file listings. |
+| `92` | **[P1]** | **HTTP compression (`Brotli / Gzip`) & server version hygiene** | Text responses (`text/html`, CSS, JS, JSON, SVG) support `br` or `gzip` compression and response headers avoid leaking vulnerable minor runtime versions (`X-Powered-By`). |
+| `93` | **[P2]** | **Minified production CSS/JS & zero exposed `.map` source maps** | Production stylesheets and JS bundles are minified through the active build pipeline and do not expose full proprietary source trees via publicly downloadable `*.js.map` files. |
 
 ---
 
-## 12. Domain Mailboxes & Deliverability (6 Checks)
+## 12. Domain Email DNS & Contact Address Health (6 Checks — Zero Credentials Needed)
 
 | # | Priority | Check Name | What It Verifies |
 | :---: | :---: | :--- | :--- |
-| `94` | **[P0]** | **Complete email DNS authentication (`MX`, `SPF`, `2048-bit DKIM`, `DMARC`)** | Public DNS resolves valid `MX`, `TXT v=spf1`, 2048-bit RSA `TXT <selector>._domainkey`, and `TXT _dmarc` records on `8.8.8.8` and `1.1.1.1`. |
-| `95` | **[P0]** | **Mailserver directory permissions & local domain tables** | On self-hosted mail servers (Postfix/Exim + Dovecot), mailbox directories, user ownership, and local domain/alias tables are properly configured without permission denials. |
-| `96` | **[P0]** | **IMAP/SMTP TLS SNI certificate & auth cache health** | Mail daemon presents a valid TLS certificate for the mail hostname, mailbox accounts are committed cleanly to the auth database, and auth caches are refreshed (zero `550 5.1.1 User doesn't exist` errors). |
-| `97` | **[P1]** | **MTA routing mode (Local vs. Remote Mail Exchanger)** | When using external mail (Google Workspace / Microsoft 365 / Fastmail), the web server is set to **Remote Mail Exchanger** so website contact forms route via external MX/SMTP instead of dropping mail locally. |
-| `98` | **[P0]** | **Live INBOUND mail & forwarder test (from an external account)** | Test email sent to `info@<domain>` from a **different** external email account (never from the same Gmail address receiving the forwarder, which Gmail silently deduplicates by `Message-ID`!) arrives in both the mailbox and any configured forwarder Inbox. |
-| `99` | **[P0]** | **Live OUTBOUND website/form email test (`SPF/DKIM/DMARC = PASS`)** | Contact-form / transactional notification lands in Gmail/Outlook **Inbox** (not Spam) with `SPF: PASS`, `DKIM: PASS`, and `DMARC: PASS` in `'Show original'`. |
+| `94` | **[P0]** | **Valid `MX` records & resolvable mail hostnames** | Public DNS (`8.8.8.8` / `1.1.1.1`) returns valid `MX` records for the apex domain and every declared mail exchange hostname resolves to an active `A`/`AAAA` IP (not `NXDOMAIN`). |
+| `95` | **[P0]** | **Single valid `SPF` (`v=spf1`) record without `+all` open spoofing** | Domain publishes **exactly one** `v=spf1` TXT record (2+ `v=spf1` records trigger an instant SPF `PermError`) ending in `~all` or `-all` (never `+all`). |
+| `96` | **[P1]** | **`DMARC` (`_dmarc`) policy & public `DKIM` selector verification** | `_dmarc.<domain>` publishes a valid `v=DMARC1; p=...` policy and active `DKIM` public keys (`<selector>._domainkey`) resolve cleanly in DNS. |
+| `97` | **[P0]** | **On-page `mailto:` & contact email domain MX validity** | Every email address displayed on the website (`mailto:` links and contact blocks) belongs to a live domain with valid `MX` records (catching domain typos and placeholder addresses). |
+| `98` | **[P1]** | **Optional Owner Self-Check: Inbound contact address delivery** | *(Optional owner check before launching ads — no credentials required by auditor)* Sending 1 external test email to the published contact address (`hello@` / `info@`) arrives cleanly without `550` bounce errors. |
+| `99` | **[P1]** | **Optional Owner Self-Check: Outbound contact-form Inbox placement** | *(Optional owner check before launching ads)* Submitting 1 test inquiry through the site's contact form lands in **Inbox** (not Spam) with `SPF=PASS`, `DKIM=PASS`, and `DMARC=PASS`. |
 
 ---
 

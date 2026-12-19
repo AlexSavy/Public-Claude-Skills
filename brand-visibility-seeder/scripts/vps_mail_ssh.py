@@ -401,21 +401,35 @@ print(json.dumps({{
     host_part = ssh_target.split("@")[-1]
     vps_ips |= resolve_ips(host_part)
 
-    external_mx_providers = ("google.com", "googlemail.com", "outlook.com", "protection.outlook.com", "zoho.", "cloudflare.net", "protonmail.ch", "yahoodns.net")
+    external_mx_providers = (
+        "google.com", "googlemail.com", "outlook.com", "protection.outlook.com",
+        "zoho.", "cloudflare.net", "protonmail.ch", "yahoodns.net",
+        "mailspamprotection.com", "siteground.", "titan.email", "registrar-servers.com",
+        "secureserver.net", "emailsrvr.com", "fastmail.com", "migadu.com",
+    )
+    is_siteground_mx = any("mailspamprotection.com" in h or "siteground." in h for h in mx_hosts)
     is_external_provider = any(any(p in h for p in external_mx_providers) for h in mx_hosts)
     mx_matches_vps = bool(mx_ips & vps_ips) if (mx_ips and vps_ips) else (not is_external_provider and bool(mx_hosts))
 
     data["dns_mx_hosts"] = mx_hosts
     data["mx_points_to_this_vps"] = mx_matches_vps and not is_external_provider
-    if is_external_provider:
+    if is_siteground_mx and not data["mailboxes"]:
         data["routing_warning"] = (
-            f"DNS MX for {domain} points to external provider ({', '.join(mx_hosts)}), NOT this VPS. "
-            "Incoming verification emails will arrive at that external mail provider rather than local VPS Maildirs."
+            f"SiteGround split mail hosting detected for {domain} ({', '.join(mx_hosts)}): "
+            "SiteGround isolates email storage outside the web SSH container. "
+            "Either open Webmail passwordlessly in SiteGround Site Tools -> Email -> Accounts -> 3-dots menu -> Log in to Webmail, "
+            "or copy IMAP credentials (Site Tools -> Email -> Accounts -> Mail Configuration -> Manual Settings) "
+            "into .env.mail and run 'check_inbox.py --web --daemon'."
+        )
+    elif is_external_provider and not data["mailboxes"]:
+        data["routing_warning"] = (
+            f"DNS MX for {domain} points to external mail cluster ({', '.join(mx_hosts)}), NOT local VPS Maildirs. "
+            "Use 'check_inbox.py --web --daemon --env .env.mail' via IMAP instead of SSH Maildir."
         )
     elif not data["mailboxes"]:
         data["note"] = (
             f"No existing mailboxes found for {domain} on this VPS yet. "
-            f"Ask the user if they want you to create one (e.g., info@{domain}) or use another email."
+            f"Ask the user if they want you to create one (e.g., info@{domain}) or use IMAP (.env.mail)."
         )
 
     print(json.dumps(data, indent=2))
@@ -477,6 +491,7 @@ def build_webmail_html(address: str, api_path: str) -> str:
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="referrer" content="no-referrer" />
   <title>Live Inbox &middot; {html.escape(address)}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -611,18 +626,29 @@ def build_webmail_html(address: str, api_path: str) -> str:
   </main>
   <script>
     const API = {json.dumps(api_path)};
-    function esc(s) {{
-      const d = document.createElement('div');
-      d.textContent = s || '';
-      return d.innerHTML;
+    function isSafeHttpUrl(raw) {{
+      if (!raw) return false;
+      try {{
+        const u = new URL(raw);
+        return u.protocol === 'https:' || u.protocol === 'http:';
+      }} catch (_) {{
+        return false;
+      }}
     }}
     async function copyCode(btn, code) {{
       try {{
         await navigator.clipboard.writeText(code);
         const old = btn.textContent;
         btn.textContent = 'Copied: ' + code;
-        setTimeout(() => btn.textContent = old, 1600);
+        setTimeout(() => {{ btn.textContent = old; }}, 1600);
       }} catch (_) {{}}
+    }}
+    function renderEmpty(box, text) {{
+      box.replaceChildren();
+      const div = document.createElement('div');
+      div.className = 'empty';
+      div.textContent = text;
+      box.appendChild(div);
     }}
     async function loadMessages() {{
       const btn = document.getElementById('refreshBtn');
@@ -639,28 +665,81 @@ def build_webmail_html(address: str, api_path: str) -> str:
           'Total messages in Maildir: ' + data.total_messages + ' (showing latest ' + data.items.length + ')';
         const box = document.getElementById('list');
         if (!data.items.length) {{
-          box.innerHTML = '<div class="empty">Inbox is currently empty — waiting for incoming verification emails...</div>';
+          renderEmpty(box, 'Inbox is currently empty — waiting for incoming verification emails...');
           return;
         }}
-        box.innerHTML = data.items.map((it) => {{
-          const newBadge = it.is_fresh ? '<span class="badge-new">NEW</span>' : '';
-          let actions = '';
-          if (it.primary_url) {{
-            actions += '<a class="btn btn-gold" href="' + esc(it.primary_url) + '" target="_blank" rel="noopener">Open Verification / Sign-In Link &#8599;</a>';
+        const frag = document.createDocumentFragment();
+        data.items.forEach((it) => {{
+          const card = document.createElement('div');
+          card.className = 'msg' + (it.is_fresh ? ' fresh' : '');
+
+          const top = document.createElement('div');
+          top.className = 'msg-top';
+          const h2 = document.createElement('h2');
+          h2.className = 'subj';
+          if (it.is_fresh) {{
+            const badge = document.createElement('span');
+            badge.className = 'badge-new';
+            badge.textContent = 'NEW';
+            h2.appendChild(badge);
+          }}
+          h2.appendChild(document.createTextNode(it.subject || '(no subject)'));
+          top.appendChild(h2);
+          card.appendChild(top);
+
+          const meta = document.createElement('div');
+          meta.className = 'meta';
+          const strong = document.createElement('strong');
+          strong.textContent = 'From: ';
+          meta.appendChild(strong);
+          meta.appendChild(document.createTextNode((it.from || '') + ' · ' + (it.date || '')));
+          card.appendChild(meta);
+
+          const bar = document.createElement('div');
+          bar.className = 'action-bar';
+          if (isSafeHttpUrl(it.primary_url)) {{
+            const a = document.createElement('a');
+            a.className = 'btn btn-gold';
+            a.href = it.primary_url;
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+            a.textContent = 'Open Verification / Sign-In Link ↗';
+            bar.appendChild(a);
           }}
           (it.action_urls || []).slice(1, 4).forEach((u, idx) => {{
-            actions += '<a class="sec-link" href="' + esc(u) + '" target="_blank" rel="noopener">Alt Link #' + (idx + 2) + ' &#8599;</a>';
+            if (!isSafeHttpUrl(u)) return;
+            const a = document.createElement('a');
+            a.className = 'sec-link';
+            a.href = u;
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+            a.textContent = 'Alt Link #' + (idx + 2) + ' ↗';
+            bar.appendChild(a);
           }});
           (it.codes || []).forEach((c) => {{
-            actions += '<button type="button" class="code-chip" onclick="copyCode(this, \\'' + esc(c) + '\\')">Copy Code: ' + esc(c) + '</button>';
+            const cb = document.createElement('button');
+            cb.type = 'button';
+            cb.className = 'code-chip';
+            cb.textContent = 'Copy Code: ' + c;
+            cb.addEventListener('click', () => copyCode(cb, c));
+            bar.appendChild(cb);
           }});
-          return '<div class="msg ' + (it.is_fresh ? 'fresh' : '') + '">' +
-            '<div class="msg-top"><h2 class="subj">' + newBadge + esc(it.subject || '(no subject)') + '</h2></div>' +
-            '<div class="meta"><strong>From:</strong> ' + esc(it.from) + ' &middot; <span>' + esc(it.date) + '</span></div>' +
-            (actions ? '<div class="action-bar">' + actions + '</div>' : '') +
-            '<details><summary>Preview message text</summary><pre>' + esc(it.preview) + '</pre></details>' +
-          '</div>';
-        }}).join('');
+          if (bar.childNodes.length > 0) {{
+            card.appendChild(bar);
+          }}
+
+          const det = document.createElement('details');
+          const sum = document.createElement('summary');
+          sum.textContent = 'Preview message text';
+          const pre = document.createElement('pre');
+          pre.textContent = it.preview || '';
+          det.appendChild(sum);
+          det.appendChild(pre);
+          card.appendChild(det);
+
+          frag.appendChild(card);
+        }});
+        box.replaceChildren(frag);
       }} catch (err) {{
         document.getElementById('metaInfo').textContent = 'Connection paused (local server stopped or offline).';
       }} finally {{
@@ -743,10 +822,17 @@ def cmd_web(args: argparse.Namespace, base_cmd: list[str], ssh_pass: str) -> int
             return
 
         def do_GET(self) -> None:
+            host_hdr = (self.headers.get("Host") or "").split(":", 1)[0].lower()
+            if host_hdr not in ("127.0.0.1", "localhost"):
+                self.send_response(403)
+                self.end_headers()
+                return
             parsed = urllib.parse.urlparse(self.path)
             if parsed.path == ui_path:
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Referrer-Policy", "no-referrer")
+                self.send_header("X-Frame-Options", "DENY")
                 self.send_header("Content-Length", str(len(html_bytes)))
                 self.end_headers()
                 self.wfile.write(html_bytes)
@@ -760,6 +846,7 @@ def cmd_web(args: argparse.Namespace, base_cmd: list[str], ssh_pass: str) -> int
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json; charset=utf-8")
                 self.send_header("Cache-Control", "no-store")
+                self.send_header("Referrer-Policy", "no-referrer")
                 self.send_header("Content-Length", str(len(raw)))
                 self.end_headers()
                 self.wfile.write(raw)
@@ -800,18 +887,22 @@ def cmd_web(args: argparse.Namespace, base_cmd: list[str], ssh_pass: str) -> int
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Discover VPS mailboxes over SSH, open a live Chrome Webmail tab, or read Maildir.")
-    parser.add_argument("--env", default=".env.ssh", help="Optional path to gitignored .env.ssh file (default: ./.env.ssh)")
-    parser.add_argument("--ssh", default="", help="SSH target 'user@host' or ~/.ssh/config host alias")
-    parser.add_argument("--port", type=int, default=0, help="Optional SSH port (default: 22)")
-    parser.add_argument("--key", default="", help="Optional path to SSH private key")
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("--env", default=argparse.SUPPRESS, help="Optional path to gitignored .env.ssh file (default: ./.env.ssh)")
+    common.add_argument("--ssh", default=argparse.SUPPRESS, help="SSH target 'user@host' or ~/.ssh/config host alias")
+    common.add_argument("--port", type=int, default=argparse.SUPPRESS, help="Optional SSH port (default: 22)")
+    common.add_argument("--key", default=argparse.SUPPRESS, help="Optional path to SSH private key")
 
+    parser = argparse.ArgumentParser(
+        description="Discover VPS mailboxes over SSH, open a live Chrome Webmail tab, or read Maildir.",
+        parents=[common],
+    )
     sub = parser.add_subparsers(dest="cmd", required=True)
 
-    p_list = sub.add_parser("list", help="Check DNS MX and list all existing mailboxes & forwarders for a domain on the VPS")
+    p_list = sub.add_parser("list", parents=[common], help="Check DNS MX and list all existing mailboxes & forwarders for a domain on the VPS")
     p_list.add_argument("--domain", required=True, help="Target domain (e.g. example.com)")
 
-    p_web = sub.add_parser("web", help="Open a passwordless, live auto-refreshing Browser Webmail tab in Chrome over SSH")
+    p_web = sub.add_parser("web", parents=[common], help="Open a passwordless, live auto-refreshing Browser Webmail tab in Chrome over SSH")
     p_web.add_argument("--domain", required=True, help="Target domain (e.g. example.com)")
     p_web.add_argument("--mailbox", required=True, help="Local mailbox part or full email (e.g. 'info' or 'info@example.com')")
     p_web.add_argument("--http-port", type=int, default=8787, help="Localhost port for the browser tab (default: 8787)")
@@ -819,7 +910,7 @@ def main() -> int:
     p_web.add_argument("--daemon", action="store_true", help="Run detached in background and return immediately")
     p_web.add_argument("--_internal-child", dest="_internal_child", action="store_true", help=argparse.SUPPRESS)
 
-    p_read = sub.add_parser("read", help="Read recent emails & extract OTP codes/links directly from VPS Maildir over SSH")
+    p_read = sub.add_parser("read", parents=[common], help="Read recent emails & extract OTP codes/links directly from VPS Maildir over SSH")
     p_read.add_argument("--domain", required=True, help="Target domain (e.g. example.com)")
     p_read.add_argument("--mailbox", required=True, help="Local mailbox part or full email (e.g. 'info' or 'info@example.com')")
     p_read.add_argument("keyword", nargs="?", default="", help="Optional sender/subject/body keyword filter (e.g. 'substack')")
@@ -828,6 +919,14 @@ def main() -> int:
     p_read.add_argument("--poll", type=int, default=5, help="Polling interval in seconds when --wait is used (default: 5)")
 
     args = parser.parse_args()
+    if not hasattr(args, "env"):
+        args.env = ".env.ssh"
+    if not hasattr(args, "ssh"):
+        args.ssh = ""
+    if not hasattr(args, "port"):
+        args.port = 0
+    if not hasattr(args, "key"):
+        args.key = ""
     file_env = load_env_file(args.env)
     base_cmd, ssh_target, ssh_pass = build_ssh_config(args, file_env)
 

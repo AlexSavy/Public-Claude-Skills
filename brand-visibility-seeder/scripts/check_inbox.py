@@ -145,6 +145,7 @@ def build_webmail_html(address: str, api_path: str) -> str:
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="referrer" content="no-referrer" />
   <title>Live Inbox &middot; {html.escape(address)}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -206,9 +207,20 @@ def build_webmail_html(address: str, api_path: str) -> str:
   </main>
   <script>
     const API = {json.dumps(api_path)};
-    function esc(s) {{ const d = document.createElement('div'); d.textContent = s || ''; return d.innerHTML; }}
+    function isSafeHttpUrl(raw) {{
+      if (!raw) return false;
+      try {{ const u = new URL(raw); return u.protocol === 'https:' || u.protocol === 'http:'; }}
+      catch (_) {{ return false; }}
+    }}
     async function copyCode(btn, code) {{
-      try {{ await navigator.clipboard.writeText(code); const old = btn.textContent; btn.textContent = 'Copied: ' + code; setTimeout(() => btn.textContent = old, 1600); }} catch (_) {{}}
+      try {{ await navigator.clipboard.writeText(code); const old = btn.textContent; btn.textContent = 'Copied: ' + code; setTimeout(() => {{ btn.textContent = old; }}, 1600); }} catch (_) {{}}
+    }}
+    function renderEmpty(box, text) {{
+      box.replaceChildren();
+      const div = document.createElement('div');
+      div.className = 'empty';
+      div.textContent = text;
+      box.appendChild(div);
     }}
     async function loadMessages() {{
       const btn = document.getElementById('refreshBtn'); btn.textContent = 'Syncing...';
@@ -219,18 +231,74 @@ def build_webmail_html(address: str, api_path: str) -> str:
         if (!data.ok) {{ document.getElementById('metaInfo').textContent = 'Error: ' + (data.error || 'Inbox error'); return; }}
         document.getElementById('metaInfo').textContent = 'Total messages: ' + data.total_messages + ' (showing latest ' + data.items.length + ')';
         const box = document.getElementById('list');
-        if (!data.items.length) {{ box.innerHTML = '<div class="empty">Inbox is empty — waiting for verification emails...</div>'; return; }}
-        box.innerHTML = data.items.map((it) => {{
-          let actions = '';
-          if (it.primary_url) actions += '<a class="btn btn-gold" href="' + esc(it.primary_url) + '" target="_blank" rel="noopener">Open Verification / Sign-In Link &#8599;</a>';
-          (it.action_urls || []).slice(1, 4).forEach((u, idx) => {{ actions += '<a class="sec-link" href="' + esc(u) + '" target="_blank" rel="noopener">Alt Link #' + (idx + 2) + ' &#8599;</a>'; }});
-          (it.codes || []).forEach((c) => {{ actions += '<button type="button" class="code-chip" onclick="copyCode(this, \\'' + esc(c) + '\\')">Copy Code: ' + esc(c) + '</button>'; }});
-          return '<div class="msg ' + (it.is_fresh ? 'fresh' : '') + '">' +
-            '<h2 class="subj">' + (it.is_fresh ? '<span class="badge-new">RECENT</span>' : '') + esc(it.subject || '(no subject)') + '</h2>' +
-            '<div class="meta"><strong>From:</strong> ' + esc(it.from) + ' &middot; ' + esc(it.date) + '</div>' +
-            (actions ? '<div class="action-bar">' + actions + '</div>' : '') +
-            '<details><summary>Preview message text</summary><pre>' + esc(it.preview) + '</pre></details></div>';
-        }}).join('');
+        if (!data.items.length) {{ renderEmpty(box, 'Inbox is empty — waiting for verification emails...'); return; }}
+        const frag = document.createDocumentFragment();
+        data.items.forEach((it) => {{
+          const card = document.createElement('div');
+          card.className = 'msg' + (it.is_fresh ? ' fresh' : '');
+
+          const h2 = document.createElement('h2');
+          h2.className = 'subj';
+          if (it.is_fresh) {{
+            const badge = document.createElement('span');
+            badge.className = 'badge-new';
+            badge.textContent = 'RECENT';
+            h2.appendChild(badge);
+          }}
+          h2.appendChild(document.createTextNode(it.subject || '(no subject)'));
+          card.appendChild(h2);
+
+          const meta = document.createElement('div');
+          meta.className = 'meta';
+          const strong = document.createElement('strong');
+          strong.textContent = 'From: ';
+          meta.appendChild(strong);
+          meta.appendChild(document.createTextNode((it.from || '') + ' · ' + (it.date || '')));
+          card.appendChild(meta);
+
+          const bar = document.createElement('div');
+          bar.className = 'action-bar';
+          if (isSafeHttpUrl(it.primary_url)) {{
+            const a = document.createElement('a');
+            a.className = 'btn btn-gold';
+            a.href = it.primary_url;
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+            a.textContent = 'Open Verification / Sign-In Link ↗';
+            bar.appendChild(a);
+          }}
+          (it.action_urls || []).slice(1, 4).forEach((u, idx) => {{
+            if (!isSafeHttpUrl(u)) return;
+            const a = document.createElement('a');
+            a.className = 'sec-link';
+            a.href = u;
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+            a.textContent = 'Alt Link #' + (idx + 2) + ' ↗';
+            bar.appendChild(a);
+          }});
+          (it.codes || []).forEach((c) => {{
+            const cb = document.createElement('button');
+            cb.type = 'button';
+            cb.className = 'code-chip';
+            cb.textContent = 'Copy Code: ' + c;
+            cb.addEventListener('click', () => copyCode(cb, c));
+            bar.appendChild(cb);
+          }});
+          if (bar.childNodes.length > 0) card.appendChild(bar);
+
+          const det = document.createElement('details');
+          const sum = document.createElement('summary');
+          sum.textContent = 'Preview message text';
+          const pre = document.createElement('pre');
+          pre.textContent = it.preview || '';
+          det.appendChild(sum);
+          det.appendChild(pre);
+          card.appendChild(det);
+
+          frag.appendChild(card);
+        }});
+        box.replaceChildren(frag);
       }} catch (_) {{ document.getElementById('metaInfo').textContent = 'Connection paused.'; }}
       finally {{ btn.textContent = 'Refresh Now'; }}
     }}
@@ -279,10 +347,17 @@ def run_web_viewer(args: argparse.Namespace, host: str, port: int, user: str, pa
             return
 
         def do_GET(self) -> None:
+            host_hdr = (self.headers.get("Host") or "").split(":", 1)[0].lower()
+            if host_hdr not in ("127.0.0.1", "localhost"):
+                self.send_response(403)
+                self.end_headers()
+                return
             parsed = urllib.parse.urlparse(self.path)
             if parsed.path == ui_path:
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Referrer-Policy", "no-referrer")
+                self.send_header("X-Frame-Options", "DENY")
                 self.send_header("Content-Length", str(len(html_bytes)))
                 self.end_headers()
                 self.wfile.write(html_bytes)
@@ -296,6 +371,7 @@ def run_web_viewer(args: argparse.Namespace, host: str, port: int, user: str, pa
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json; charset=utf-8")
                 self.send_header("Cache-Control", "no-store")
+                self.send_header("Referrer-Policy", "no-referrer")
                 self.send_header("Content-Length", str(len(raw)))
                 self.end_headers()
                 self.wfile.write(raw)

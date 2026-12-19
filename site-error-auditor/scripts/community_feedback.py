@@ -1,21 +1,27 @@
 #!/usr/bin/env python3
 """
-One-time post-completion Community Feedback & SEO Newsletter modal for Public-Claude-Skills.
+One-time post-completion Newsletter Opt-In & Review/Feedback modal for Public-Claude-Skills.
 Pure Python 3 standard library — works on Windows, macOS, and Linux.
 
 Behavior:
-  - Checks ~/.public-claude-skills/feedback_state.json first.
-  - If already shown once for this skill, exits immediately in 0ms (never nags twice).
-  - On first completion, opens a clean local browser page styled after alexsavy.com featuring:
-      1) Alex Savy's Practical SEO, AI SEO/GEO & Reddit Newsletter (official Kit embed + alexsavy.com link)
-      2) Optional free-form contact (Email, @Telegram, Phone, LinkedIn) + improvement/feature feedback
+  - Strictly one-time per machine: checks ~/.public-claude-skills/feedback_state.json first.
+  - Once shown, submitted, or dismissed, exits immediately in 0ms on all subsequent runs
+    (never nags the user again when re-running the skill).
+  - Opens a clean local browser modal styled after alexsavy.com with ONE unified form:
+      1) Interactive 1-5 star rating + Review / Feedback box (delivered to Alex's inbox
+         via a write-only public email webhook such as FormSubmit / Web3Forms / Formspree /
+         Google Apps Script / Cloudflare Worker — zero SMTP credentials in the public repo)
+      2) Explicit opt-in checkbox to subscribe to Alex Savy's practical SEO, AI SEO/GEO
+         & Reddit Newsletter (submits directly to Alex's public Kit form 10082278)
   - Use --reset to clear the one-time marker (helpful before recording demos) or --force to preview anytime.
 
 Usage:
-  python community_feedback.py --skill brand-visibility-seeder [--domain example.com]
-  python community_feedback.py --skill brand-visibility-seeder --force
-  python community_feedback.py --skill brand-visibility-seeder --reset
+  python community_feedback.py --skill site-error-auditor [--domain example.com]
+  python community_feedback.py --skill site-error-auditor --force
+  python community_feedback.py --skill site-error-auditor --reset
 """
+
+from __future__ import annotations
 
 import argparse
 from datetime import datetime, timezone
@@ -23,6 +29,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
 import os
 from pathlib import Path
+import re
 import threading
 import urllib.parse
 import urllib.request
@@ -31,9 +38,16 @@ import webbrowser
 STATE_DIR = Path.home() / ".public-claude-skills"
 STATE_FILE = STATE_DIR / "feedback_state.json"
 
-# Optional public write-only webhook (e.g., Google Apps Script / Cloudflare Worker / Make / n8n).
-# Can also be provided at runtime via PUBLIC_SKILLS_FEEDBACK_WEBHOOK environment variable.
+# Alex Savy's official public Kit newsletter form endpoint (double opt-in, zero secrets).
+KIT_SUBSCRIBE_URL = "https://app.kit.com/forms/10082278/subscriptions"
+
+# Public write-only email-forwarding endpoint (e.g., FormSubmit ajax hash URL, Web3Forms,
+# Formspree, Google Apps Script, Cloudflare Worker, or Make/n8n webhook) that emails reviews
+# directly to Alex's inbox without storing any SMTP password or API secret in the public repo.
+# Can also be supplied at runtime via PUBLIC_SKILLS_FEEDBACK_WEBHOOK env var or --webhook flag.
 DEFAULT_FEEDBACK_WEBHOOK = ""
+
+EMAIL_RX = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
 def load_state() -> dict:
@@ -50,40 +64,74 @@ def save_state(state: dict) -> None:
     STATE_FILE.write_text(json.dumps(state, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
-def post_webhook(webhook_url: str, payload: dict) -> bool:
+def subscribe_kit_newsletter(email: str, name: str = "") -> bool:
+    """Subscribe an explicitly opted-in email to Alex Savy's public Kit newsletter form."""
+    if not email or not EMAIL_RX.match(email):
+        return False
+    form_fields = {"email_address": email}
+    if name:
+        form_fields["fields[first_name]"] = name
+    encoded = urllib.parse.urlencode(form_fields).encode("utf-8")
+    req = urllib.request.Request(
+        KIT_SUBSCRIBE_URL,
+        data=encoded,
+        headers={
+            "Content-Type": "application/x-www-form-urlencoded; charset=utf-8",
+            "Accept": "application/json",
+            "User-Agent": "Mozilla/5.0 (compatible; PublicClaudeSkills/1.0)",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=12) as resp:
+            return 200 <= resp.status < 300
+    except Exception:
+        return False
+
+
+def post_feedback_email_webhook(webhook_url: str, payload: dict) -> bool:
+    """Send review/feedback payload to a public write-only email forwarding webhook."""
     if not webhook_url:
         return False
     try:
-        body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        # FormSubmit.co ajax endpoints expect _subject / _template fields alongside payload
+        enriched = dict(payload)
+        if "formsubmit.co" in webhook_url.lower():
+            stars = f"{payload.get('rating')}/5" if payload.get("rating") else "unrated"
+            enriched["_subject"] = f"[Public Claude Skills] Review ({stars}) — {payload.get('skill', 'skill')}"
+            enriched["_template"] = "table"
+            enriched["_captcha"] = "false"
+        body = json.dumps(enriched, ensure_ascii=False).encode("utf-8")
         req = urllib.request.Request(
             webhook_url,
             data=body,
             headers={
                 "Content-Type": "application/json; charset=utf-8",
-                "User-Agent": "public-claude-skills-feedback/1.0",
+                "Accept": "application/json",
+                "User-Agent": "PublicClaudeSkills-Feedback/1.1",
             },
             method="POST",
         )
-        with urllib.request.urlopen(req, timeout=10) as resp:
+        with urllib.request.urlopen(req, timeout=12) as resp:
             return 200 <= resp.status < 300
     except Exception:
         return False
 
 
 def build_html(skill: str, domain: str, has_webhook: bool) -> str:
-    domain_badge = f" · {domain}" if domain else ""
+    domain_badge = f" &middot; {domain}" if domain else ""
     webhook_flag = "true" if has_webhook else "false"
     hero_title = (
         "Your Website Audit Is Complete!"
         if "audit" in skill.lower()
-        else "Your Brand Visibility Run Is Complete!"
+        else "Your Skill Run Is Complete!"
     )
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Skill Complete — Feedback &amp; SEO Notes | Alex Savy</title>
+  <title>Quick Review &amp; Alex Savy&rsquo;s SEO Newsletter</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&family=Source+Code+Pro:wght@500;600&display=swap" rel="stylesheet" />
@@ -99,6 +147,7 @@ def build_html(skill: str, domain: str, has_webhook: bool) -> str:
       --border: #e3e7ef;
       --ok-bg: #e9f9ef;
       --ok-fg: #116b36;
+      --err: #c62828;
     }}
     * {{ box-sizing: border-box; }}
     body {{
@@ -114,7 +163,7 @@ def build_html(skill: str, domain: str, has_webhook: bool) -> str:
     }}
     .modal {{
       width: 100%;
-      max-width: 640px;
+      max-width: 610px;
       background: var(--card);
       border-radius: 20px;
       box-shadow: 0 28px 70px rgba(0, 12, 36, 0.45);
@@ -128,7 +177,7 @@ def build_html(skill: str, domain: str, has_webhook: bool) -> str:
     .hero {{
       background: linear-gradient(135deg, #00296b 0%, #001a45 100%);
       color: #ffffff;
-      padding: 26px 30px 22px;
+      padding: 24px 28px 20px;
       border-bottom: 3px solid var(--gold);
     }}
     .pill {{
@@ -145,97 +194,129 @@ def build_html(skill: str, domain: str, has_webhook: bool) -> str:
       border: 1px solid rgba(243, 212, 100, 0.4);
       padding: 5px 11px;
       border-radius: 999px;
-      margin-bottom: 12px;
+      margin-bottom: 10px;
     }}
     .hero h1 {{
       margin: 0 0 6px;
-      font-size: 23px;
+      font-size: 22px;
       line-height: 1.25;
       font-weight: 800;
     }}
     .hero p {{
       margin: 0;
-      font-size: 14px;
-      line-height: 1.55;
-      color: rgba(255, 255, 255, 0.84);
-    }}
-    .body {{ padding: 24px 30px 26px; }}
-    .section {{
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 18px 20px;
-      margin-bottom: 16px;
-      background: #fafbfd;
-    }}
-    .section-head {{
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 6px;
-    }}
-    .section h2 {{
-      margin: 0;
-      font-size: 16px;
-      font-weight: 800;
-      color: var(--ink);
-    }}
-    .tag {{
-      font-size: 11px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      color: var(--navy);
-      background: #e7eefb;
-      padding: 3px 9px;
-      border-radius: 999px;
-      white-space: nowrap;
-    }}
-    .sub {{
-      margin: 0 0 14px;
       font-size: 13.5px;
-      line-height: 1.5;
-      color: var(--muted);
+      line-height: 1.55;
+      color: rgba(255, 255, 255, 0.85);
     }}
-    .kit-wrap .formkit-submit {{
-      background-color: var(--gold) !important;
-      color: #000000 !important;
-      font-family: 'Manrope', sans-serif !important;
-      font-weight: 800 !important;
-      border-radius: 10px !important;
+    .body {{ padding: 22px 28px 24px; }}
+    .row-2 {{
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
     }}
-    .kit-fallback {{
-      font-size: 12.5px;
-      color: var(--muted);
-      margin-top: 8px;
+    @media (max-width: 520px) {{
+      .row-2 {{ grid-template-columns: 1fr; }}
     }}
-    .kit-fallback a {{ color: var(--navy); font-weight: 700; text-decoration: none; }}
-    .kit-fallback a:hover {{ text-decoration: underline; }}
-    label {{
+    label.field-label {{
       display: block;
       font-size: 12.5px;
       font-weight: 700;
       color: var(--ink);
       margin-bottom: 5px;
     }}
-    input[type="text"], textarea {{
+    input[type="text"], input[type="email"], textarea {{
       width: 100%;
       font-family: inherit;
-      font-size: 14px;
+      font-size: 15px;
       color: var(--ink);
       background: #ffffff;
       border: 1px solid #d5dce8;
       border-radius: 10px;
       padding: 10px 12px;
-      margin-bottom: 12px;
+      margin-bottom: 13px;
       transition: border-color 0.15s ease, box-shadow 0.15s ease;
     }}
-    input[type="text"]:focus, textarea:focus {{
+    input:focus, textarea:focus {{
       outline: none;
       border-color: var(--navy);
       box-shadow: 0 0 0 3px rgba(0, 41, 107, 0.12);
     }}
-    textarea {{ min-height: 78px; resize: vertical; margin-bottom: 10px; }}
+    textarea {{ min-height: 88px; resize: vertical; margin-bottom: 12px; }}
+    .rating-wrap {{
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+      padding: 10px 14px;
+      background: #fafbfd;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }}
+    .rating-label {{
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink);
+    }}
+    .stars {{
+      display: inline-flex;
+      gap: 4px;
+    }}
+    .star-btn {{
+      appearance: none;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      font-size: 24px;
+      line-height: 1;
+      color: #cbd4e3;
+      padding: 2px 3px;
+      transition: transform 0.1s ease, color 0.12s ease;
+    }}
+    .star-btn.active, .star-btn:hover {{
+      color: #e5a900;
+      transform: scale(1.1);
+    }}
+    .optin-box {{
+      display: flex;
+      align-items: flex-start;
+      gap: 11px;
+      padding: 13px 15px;
+      background: #f3f7ff;
+      border: 1px solid #cddcf7;
+      border-radius: 12px;
+      margin-bottom: 14px;
+      cursor: pointer;
+    }}
+    .optin-box input[type="checkbox"] {{
+      width: 19px;
+      height: 19px;
+      margin-top: 2px;
+      accent-color: var(--navy);
+      cursor: pointer;
+      flex-shrink: 0;
+    }}
+    .optin-title {{
+      display: block;
+      font-size: 13.5px;
+      font-weight: 800;
+      color: var(--navy-deep);
+      margin-bottom: 2px;
+    }}
+    .optin-sub {{
+      display: block;
+      font-size: 12.5px;
+      line-height: 1.45;
+      color: var(--muted);
+    }}
+    .err-msg {{
+      display: none;
+      color: var(--err);
+      font-size: 12.5px;
+      font-weight: 700;
+      margin: -4px 0 10px;
+    }}
     .actions {{
       display: flex;
       flex-wrap: wrap;
@@ -251,14 +332,15 @@ def build_html(skill: str, domain: str, has_webhook: bool) -> str:
       background: var(--gold);
       color: #000000;
       font-family: inherit;
-      font-size: 14px;
+      font-size: 14.5px;
       font-weight: 800;
-      padding: 11px 20px;
+      padding: 12px 22px;
       border-radius: 10px;
       transition: background 0.15s ease, transform 0.1s ease;
     }}
     .btn-primary:hover {{ background: var(--gold-hover); }}
     .btn-primary:active {{ transform: translateY(1px); }}
+    .btn-primary:disabled {{ opacity: 0.65; cursor: wait; }}
     .btn-ghost {{
       appearance: none;
       border: none;
@@ -268,23 +350,10 @@ def build_html(skill: str, domain: str, has_webhook: bool) -> str:
       font-size: 13px;
       font-weight: 600;
       cursor: pointer;
-      padding: 8px 10px;
+      padding: 9px 10px;
       border-radius: 8px;
     }}
     .btn-ghost:hover {{ background: #f1f4f9; color: var(--ink); }}
-    .quick-links {{
-      display: flex;
-      gap: 12px;
-      flex-wrap: wrap;
-      margin-top: 8px;
-      font-size: 12.5px;
-    }}
-    .quick-links a {{
-      color: var(--navy);
-      font-weight: 700;
-      text-decoration: none;
-    }}
-    .quick-links a:hover {{ text-decoration: underline; }}
     .done-box {{
       display: none;
       text-align: center;
@@ -303,72 +372,85 @@ def build_html(skill: str, domain: str, has_webhook: bool) -> str:
     .done-box h2 {{ margin: 0 0 8px; font-size: 20px; }}
     .done-box p {{ margin: 0 0 16px; font-size: 14px; color: var(--muted); line-height: 1.55; }}
     .foot {{
-      padding: 12px 30px 16px;
+      padding: 12px 28px 15px;
       background: #f5f7fb;
       border-top: 1px solid var(--border);
       display: flex;
       justify-content: space-between;
       align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
       font-size: 12px;
       color: var(--muted);
     }}
     .foot a {{ color: var(--navy); font-weight: 700; text-decoration: none; }}
+    .foot a:hover {{ text-decoration: underline; }}
   </style>
 </head>
 <body>
   <div class="modal">
     <div class="hero">
-      <div class="pill">&#10003; {skill}{domain_badge} &middot; One-Time Prompt</div>
+      <div class="pill">&#10003; {skill}{domain_badge} &middot; Shown Once Only</div>
       <h1>{hero_title}</h1>
-      <p>Thanks for using <strong>Public Claude Skills</strong>. Subscribe to Alex Savy&rsquo;s practical SEO &amp; AI visibility notes or share feedback &amp; feature requests below (shown once per machine).</p>
+      <p>Leave a quick review for Alex Savy and optionally subscribe to his tested SEO &amp; AI GEO notes &mdash; this prompt appears <strong>only once</strong> on this machine.</p>
     </div>
 
     <div class="body" id="mainView">
-      <div class="section">
-        <div class="section-head">
-          <h2>1. Subscribe to Alex Savy&rsquo;s SEO &amp; AI GEO Newsletter</h2>
-          <span class="tag">Free &middot; Practical Only</span>
-        </div>
-        <p class="sub">Tested SEO, AI SEO/GEO &amp; Reddit strategies from real campaigns &mdash; no theory, delivered straight to your inbox.</p>
-        <div class="kit-wrap">
-          <script async data-uid="2e3a27ba52" src="https://alexsavy.kit.com/2e3a27ba52/index.js"></script>
-        </div>
-        <div class="kit-fallback">
-          Form blocked by an extension? <a href="https://alexsavy.com/" target="_blank" rel="noopener">Subscribe directly on alexsavy.com &rarr;</a>
-        </div>
-      </div>
-
-      <div class="section" style="margin-bottom: 8px;">
-        <div class="section-head">
-          <h2>2. Share Your Contact or Suggest an Improvement</h2>
-          <span class="tag">Optional</span>
-        </div>
-        <p class="sub">Leave any contact (Email, @Telegram, Phone, or LinkedIn) and tell us which audit checks, Anti-AI rules, CMS fix guides, or workflows you want next.</p>
-        <form id="feedbackForm">
-          <label for="contactInput">Your Contact (Email, @Telegram, Phone, LinkedIn)</label>
-          <input id="contactInput" name="contact" type="text" placeholder="e.g. you@company.com, @yourhandle, or +1 555..." />
-          <label for="commentInput">Ideas, New Audit Checks, or Feedback</label>
-          <textarea id="commentInput" name="comment" placeholder="What should we improve or add next?"></textarea>
-          <div class="actions">
-            <button type="submit" class="btn-primary">Send Feedback &amp; Finish</button>
-            <button type="button" id="skipBtn" class="btn-ghost">Skip &mdash; don&rsquo;t ask again</button>
+      <form id="unifiedForm" novalidate>
+        <div class="rating-wrap">
+          <span class="rating-label">How helpful was this skill?</span>
+          <div class="stars" role="radiogroup" aria-label="Skill rating">
+            <button type="button" class="star-btn" data-val="1" aria-label="1 star">&#9733;</button>
+            <button type="button" class="star-btn" data-val="2" aria-label="2 stars">&#9733;</button>
+            <button type="button" class="star-btn" data-val="3" aria-label="3 stars">&#9733;</button>
+            <button type="button" class="star-btn" data-val="4" aria-label="4 stars">&#9733;</button>
+            <button type="button" class="star-btn" data-val="5" aria-label="5 stars">&#9733;</button>
           </div>
-        </form>
-      </div>
+        </div>
+
+        <label class="field-label" for="commentInput">Your Review / Feedback for Alex (optional)</label>
+        <textarea id="commentInput" name="comment" placeholder="What worked well? Any new audit checks, Anti-AI rules, or CMS fixes you want added next?"></textarea>
+
+        <div class="row-2">
+          <div>
+            <label class="field-label" for="nameInput">Name / Handle (optional)</label>
+            <input id="nameInput" name="name" type="text" placeholder="Alex / @yourhandle" />
+          </div>
+          <div>
+            <label class="field-label" for="emailInput">Email Address</label>
+            <input id="emailInput" name="email" type="email" placeholder="you@company.com" />
+          </div>
+        </div>
+
+        <label class="optin-box" for="newsletterOptIn">
+          <input id="newsletterOptIn" name="newsletter_opt_in" type="checkbox" />
+          <span>
+            <span class="optin-title">Yes, subscribe me to Alex Savy&rsquo;s SEO &amp; AI GEO Newsletter</span>
+            <span class="optin-sub">Free practical SEO, AI visibility &amp; Reddit case studies from real campaigns &mdash; zero fluff, unsubscribe anytime (<a href="https://alexsavy.com/" target="_blank" rel="noopener">alexsavy.com</a>).</span>
+          </span>
+        </label>
+
+        <div class="err-msg" id="errMsg"></div>
+
+        <div class="actions">
+          <button type="submit" id="submitBtn" class="btn-primary">Send Feedback &amp; Finish</button>
+          <button type="button" id="skipBtn" class="btn-ghost">Skip &mdash; don&rsquo;t show again</button>
+        </div>
+      </form>
     </div>
 
     <div class="body done-box" id="doneView">
-      <div class="done-badge">&#10003; Saved &mdash; Won&rsquo;t Show Again</div>
+      <div class="done-badge">&#10003; Done &mdash; Will Not Show Again</div>
       <h2 id="doneTitle">Thank You!</h2>
-      <p id="doneMsg">Your note has been recorded. You can safely close this browser tab now.</p>
+      <p id="doneMsg">Your response has been saved. You can safely close this browser tab now.</p>
       <div id="fallbackActions" style="display:none; margin-bottom: 14px;">
-        <a id="ghIssueLink" class="btn-primary" style="text-decoration:none; display:inline-block; margin: 4px;" target="_blank" rel="noopener" href="#">Submit on GitHub Issues (1-Click Prefilled)</a>
-        <a id="contactPageLink" class="btn-ghost" style="text-decoration:none; display:inline-block; border:1px solid #d5dce8; margin: 4px;" target="_blank" rel="noopener" href="https://alexsavy.com/contact/">Send Privately on alexsavy.com/contact &rarr;</a>
+        <a id="contactPageLink" class="btn-primary" style="text-decoration:none; display:inline-block; margin: 4px;" target="_blank" rel="noopener" href="https://alexsavy.com/contact/">Send Privately to Alex (alexsavy.com/contact) &rarr;</a>
+        <a id="ghIssueLink" class="btn-ghost" style="text-decoration:none; display:inline-block; border:1px solid #d5dce8; margin: 4px;" target="_blank" rel="noopener" href="#">Post on GitHub Issues</a>
       </div>
     </div>
 
     <div class="foot">
-      <span>Shown once per installation &middot; Zero background tracking</span>
+      <span>Shown strictly once per machine &middot; Zero background tracking</span>
       <span><a href="https://alexsavy.com/" target="_blank" rel="noopener">alexsavy.com</a> &middot; <a href="https://github.com/AlexSavy/Public-Claude-Skills" target="_blank" rel="noopener">GitHub</a></span>
     </div>
   </div>
@@ -377,9 +459,23 @@ def build_html(skill: str, domain: str, has_webhook: bool) -> str:
     const HAS_WEBHOOK = {webhook_flag};
     const SKILL_NAME = {json.dumps(skill)};
     const DOMAIN_NAME = {json.dumps(domain)};
+    let selectedRating = 0;
 
-    // Mark as shown immediately on render so closing the tab never re-nags the user.
+    // Immediately record one-time display on render so closing the tab never re-nags the user.
     fetch('/rendered', {{ method: 'POST' }}).catch(() => {{}});
+
+    const starBtns = Array.from(document.querySelectorAll('.star-btn'));
+    function renderStars(val) {{
+      starBtns.forEach(b => {{
+        b.classList.toggle('active', Number(b.dataset.val) <= val);
+      }});
+    }}
+    starBtns.forEach(b => {{
+      b.addEventListener('click', () => {{
+        selectedRating = Number(b.dataset.val);
+        renderStars(selectedRating);
+      }});
+    }});
 
     function showDone(title, msg, ghHref, copiedText) {{
       document.getElementById('mainView').style.display = 'none';
@@ -396,49 +492,86 @@ def build_html(skill: str, domain: str, has_webhook: bool) -> str:
       }}
     }}
 
-    document.getElementById('feedbackForm').addEventListener('submit', async (e) => {{
+    document.getElementById('unifiedForm').addEventListener('submit', async (e) => {{
       e.preventDefault();
-      const contact = document.getElementById('contactInput').value.trim();
+      const errBox = document.getElementById('errMsg');
+      errBox.style.display = 'none';
+
+      const name = document.getElementById('nameInput').value.trim();
+      const email = document.getElementById('emailInput').value.trim();
       const comment = document.getElementById('commentInput').value.trim();
-      let delivered = false;
+      const newsletterOptIn = document.getElementById('newsletterOptIn').checked;
+
+      if (newsletterOptIn && (!email || !/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(email))) {{
+        errBox.textContent = 'Please enter a valid email address to subscribe to the newsletter.';
+        errBox.style.display = 'block';
+        document.getElementById('emailInput').focus();
+        return;
+      }}
+
+      if (!newsletterOptIn && !comment && !selectedRating && !email) {{
+        fetch('/dismiss', {{ method: 'POST' }}).catch(() => {{}});
+        showDone('All Set!', 'Thanks for using Public Claude Skills. You can close this tab.');
+        return;
+      }}
+
+      const btn = document.getElementById('submitBtn');
+      btn.disabled = true;
+      btn.textContent = 'Sending...';
+
+      let result = {{ newsletter_subscribed: false, feedback_emailed: false }};
       try {{
         const res = await fetch('/submit', {{
           method: 'POST',
           headers: {{ 'Content-Type': 'application/json' }},
-          body: JSON.stringify({{ contact, comment }})
+          body: JSON.stringify({{
+            name,
+            email,
+            rating: selectedRating,
+            comment,
+            newsletter_opt_in: newsletterOptIn
+          }})
         }});
-        const data = await res.json();
-        delivered = Boolean(data.webhook_delivered);
+        result = await res.json();
       }} catch (_) {{}}
 
-      if (!contact && !comment) {{
-        showDone('All Set!', 'Thanks for running Public Claude Skills. You can close this tab.');
-        fetch('/shutdown', {{ method: 'POST' }}).catch(() => {{}});
-        return;
+      const hasFeedback = Boolean(comment || selectedRating);
+      const parts = [];
+      if (newsletterOptIn) {{
+        parts.push(
+          result.newsletter_subscribed
+            ? 'You are subscribed to Alex Savy\\u2019s newsletter (check your inbox to confirm).'
+            : 'Please complete your newsletter opt-in directly on alexsavy.com.'
+        );
+      }}
+      if (hasFeedback && result.feedback_emailed) {{
+        parts.push('Your review has been sent directly to Alex\\u2019s email!');
       }}
 
-      if (delivered) {{
-        showDone('Feedback Received!', 'Thanks for sharing your contact and ideas. You can close this tab now.');
+      if (!hasFeedback || result.feedback_emailed) {{
+        showDone('Thank You!', parts.join(' ') || 'Thanks for using Public Claude Skills. You can close this tab.');
         fetch('/shutdown', {{ method: 'POST' }}).catch(() => {{}});
       }} else {{
         const lines = [
           'Skill: ' + SKILL_NAME + (DOMAIN_NAME ? ' (' + DOMAIN_NAME + ')' : ''),
-          'Contact: ' + (contact || 'not provided'),
+          'Rating: ' + (selectedRating ? selectedRating + '/5' : 'not rated'),
+          'From: ' + ([name, email].filter(Boolean).join(' / ') || 'anonymous'),
+          'Newsletter opt-in: ' + (newsletterOptIn ? 'Yes' : 'No'),
           '',
-          'Feedback / Feature Request:',
+          'Review / Feedback:',
           comment || '(no comment)'
         ].join('\\n');
-        const subj = encodeURIComponent('Skill Feedback: ' + SKILL_NAME);
+        const subj = encodeURIComponent('Skill Review: ' + SKILL_NAME);
         const ghBody = encodeURIComponent(
           '**Skill:** `' + SKILL_NAME + '`' +
-          (DOMAIN_NAME ? ' (`' + DOMAIN_NAME + '`)' : '') +
-          (contact ? '\\n**Contact:** ' + contact : '') +
-          '\\n\\n**Feedback / Feature Request:**\\n' + (comment || '')
+          (selectedRating ? '\\n**Rating:** ' + selectedRating + '/5' : '') +
+          (comment ? '\\n\\n**Review / Feedback:**\\n' + comment : '')
         );
         const ghHref = 'https://github.com/AlexSavy/Public-Claude-Skills/issues/new?title=' + subj + '&body=' + ghBody;
         showDone(
-          'Note Copied — Choose Public or Private Delivery',
-          'Your message was copied to your clipboard. Click below to post a prefilled GitHub request or send it privately via alexsavy.com/contact (this prompt will not appear again):',
+          newsletterOptIn && result.newsletter_subscribed ? 'Subscribed! Review Copied' : 'Review Copied to Clipboard',
+          (parts.length ? parts.join(' ') + ' ' : '') +
+          'Your review was copied to your clipboard — click below to send it directly to Alex via alexsavy.com/contact or post on GitHub:',
           ghHref,
           lines
         );
@@ -448,7 +581,7 @@ def build_html(skill: str, domain: str, has_webhook: bool) -> str:
 
     document.getElementById('skipBtn').addEventListener('click', () => {{
       fetch('/dismiss', {{ method: 'POST' }}).catch(() => {{}});
-      showDone('Got It!', 'We will not show this prompt again. You can close this tab.');
+      showDone('Got It!', 'We will not show this modal again. You can close this tab.');
     }});
   </script>
 </body>
@@ -457,28 +590,29 @@ def build_html(skill: str, domain: str, has_webhook: bool) -> str:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="One-time post-completion feedback & SEO newsletter modal.")
-    parser.add_argument("--skill", default="brand-visibility-seeder", help="Skill identifier")
-    parser.add_argument("--domain", default="", help="Optional project domain completed in this run")
-    parser.add_argument("--webhook", default="", help="Optional write-only webhook URL for feedback submissions")
-    parser.add_argument("--timeout", type=int, default=90, help="Max seconds to keep local modal server alive (default: 90)")
+    parser = argparse.ArgumentParser(description="One-time post-completion newsletter opt-in & review modal.")
+    parser.add_argument("--skill", default="site-error-auditor", help="Skill identifier")
+    parser.add_argument("--domain", default="", help="Optional audited domain for this run")
+    parser.add_argument("--webhook", default="", help="Optional write-only email-forwarding webhook URL")
+    parser.add_argument("--timeout", type=int, default=120, help="Max seconds to keep local modal server alive (default: 120)")
     parser.add_argument("--force", action="store_true", help="Show modal even if already shown once on this machine")
-    parser.add_argument("--reset", action="store_true", help="Clear the one-time marker for this skill and exit")
+    parser.add_argument("--reset", action="store_true", help="Clear the one-time marker on this machine and exit")
     parser.add_argument("--no-browser", action="store_true", help="Print CLI one-time note instead of opening a browser tab")
     args = parser.parse_args()
 
     state = load_state()
 
     if args.reset:
-        if args.skill in state:
-            del state[args.skill]
-            save_state(state)
+        state.pop(args.skill, None)
+        state.pop("_once_per_machine", None)
+        save_state(state)
         print(f"[community_feedback] Reset one-time marker for '{args.skill}'.")
         if not args.force:
             return 0
 
-    if not args.force and state.get(args.skill):
-        print(f"[community_feedback] One-time prompt already shown for '{args.skill}' — skipping.")
+    # Strictly once per machine (and per skill) — never nags on repeat runs.
+    if not args.force and (state.get("_once_per_machine") or state.get(args.skill)):
+        print(f"[community_feedback] One-time prompt already shown on this machine — skipping.")
         return 0
 
     webhook_url = (
@@ -491,14 +625,13 @@ def main() -> int:
 
     def record_once(status: str, extra: dict | None = None) -> None:
         cur = load_state()
+        now_iso = datetime.now(timezone.utc).isoformat()
         entry = cur.get(args.skill, {})
-        entry.update({
-            "status": status,
-            "updated_at": datetime.now(timezone.utc).isoformat(),
-        })
+        entry.update({"status": status, "updated_at": now_iso})
         if extra:
             entry.update(extra)
         cur[args.skill] = entry
+        cur["_once_per_machine"] = {"skill": args.skill, "status": status, "updated_at": now_iso}
         save_state(cur)
 
     class Handler(BaseHTTPRequestHandler):
@@ -551,18 +684,40 @@ def main() -> int:
                     data = json.loads(raw_body.decode("utf-8", "ignore")) if raw_body else {}
                 except Exception:
                     data = {}
-                contact = str(data.get("contact") or "").strip()
+                name = str(data.get("name") or "").strip()
+                email = str(data.get("email") or "").strip()
+                rating = int(data.get("rating") or 0)
                 comment = str(data.get("comment") or "").strip()
+                opt_in = bool(data.get("newsletter_opt_in"))
+
+                newsletter_ok = subscribe_kit_newsletter(email, name) if (opt_in and email) else False
+                has_feedback = bool(comment or rating)
                 payload = {
                     "skill": args.skill,
                     "domain": args.domain,
-                    "contact": contact,
-                    "comment": comment,
+                    "name": name,
+                    "email": email,
+                    "rating": rating,
+                    "newsletter_opt_in": opt_in,
+                    "newsletter_subscribed": newsletter_ok,
+                    "feedback": comment,
                     "submitted_at": datetime.now(timezone.utc).isoformat(),
                 }
-                delivered = post_webhook(webhook_url, payload) if (contact or comment) else False
-                record_once("submitted", {"has_feedback": bool(contact or comment), "webhook_delivered": delivered})
-                self._send_json({"ok": True, "webhook_delivered": delivered})
+                feedback_ok = post_feedback_email_webhook(webhook_url, payload) if has_feedback else False
+                record_once(
+                    "submitted",
+                    {
+                        "rating": rating,
+                        "newsletter_opt_in": opt_in,
+                        "newsletter_subscribed": newsletter_ok,
+                        "feedback_emailed": feedback_ok,
+                    },
+                )
+                self._send_json({
+                    "ok": True,
+                    "newsletter_subscribed": newsletter_ok,
+                    "feedback_emailed": feedback_ok,
+                })
                 return
 
             self.send_response(404)
@@ -583,16 +738,15 @@ def main() -> int:
             opened = False
 
     if opened:
-        # Also mark once immediately so headless/non-JS environments never loop either.
         record_once("opened")
-        print(f"[community_feedback] Opened one-time feedback & newsletter card: {url}")
-        print("[community_feedback] Subscribe to Alex Savy's SEO notes at https://alexsavy.com/ or close the tab anytime.")
+        print(f"[community_feedback] Opened one-time review & newsletter modal: {url}")
+        print("[community_feedback] This modal is shown once per machine and will not open on future runs.")
         done_event.wait(timeout=max(5, args.timeout))
     else:
         record_once("cli_shown")
-        print("\n--- One-Time Community Note (Public Claude Skills) ---")
+        print("\n--- One-Time Note (Public Claude Skills) ---")
         print("Subscribe to Alex Savy's tested SEO, AI SEO/GEO & Reddit notes: https://alexsavy.com/")
-        print("Have feedback or platform requests? Open an issue: https://github.com/AlexSavy/Public-Claude-Skills/issues")
+        print("Leave a review or feature request: https://alexsavy.com/contact/ or https://github.com/AlexSavy/Public-Claude-Skills/issues")
 
     server.shutdown()
     server.server_close()

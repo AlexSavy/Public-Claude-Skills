@@ -35,7 +35,7 @@ VIEWPORTS = [
     (1440, 900, False, "desktop-1440"),
 ]
 
-JS_VIEWPORT_EVAL = """(() => {
+JS_VIEWPORT_EVAL = r"""(() => {
   const vw = window.innerWidth, vh = window.innerHeight;
   const overflowX = Math.max(0, document.documentElement.scrollWidth - vw);
   const fonts = document.fonts ? document.fonts.size : 0;
@@ -72,6 +72,31 @@ JS_VIEWPORT_EVAL = """(() => {
     return true;
   }).length;
   const hasMainLandmark = Boolean(document.querySelector('main, [role="main"]'));
+  const FOCUS_SEL = 'a[href], button, input, select, textarea, summary, label, [tabindex]:not([tabindex="-1"])';
+  const nonFocusablePointers = [];
+  for (const el of document.querySelectorAll('body *')) {
+    if (nonFocusablePointers.length >= 15) break;
+    if (el.getAttribute('aria-hidden') === 'true') continue;
+    const cs = getComputedStyle(el);
+    if (cs.cursor !== 'pointer' || cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) === 0) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width <= 0 || r.height <= 0) continue;
+    if (el.matches(FOCUS_SEL) || el.closest(FOCUS_SEL) || el.querySelector(FOCUS_SEL)) continue;
+    let inheritedPointer = false;
+    let p = el.parentElement;
+    while (p && p !== document.documentElement) {
+      if (getComputedStyle(p).cursor === 'pointer') {
+        inheritedPointer = true;
+        break;
+      }
+      p = p.parentElement;
+    }
+    if (inheritedPointer) continue;
+    const tag = el.tagName.toLowerCase();
+    const cls = (typeof el.className === 'string' && el.className.trim()) ? '.' + el.className.trim().split(/\s+/)[0] : '';
+    const txt = ((el.innerText || el.getAttribute('aria-label') || '').trim().replace(/\s+/g, ' ')).slice(0, 32);
+    nonFocusablePointers.push(`${tag}${cls}${txt ? ' ("' + txt + '")' : ''}`);
+  }
   const h1 = document.querySelector('h1');
   const h1Bottom = h1 ? Math.round(h1.getBoundingClientRect().bottom) : -1;
   const ctas = [...document.querySelectorAll(
@@ -98,7 +123,7 @@ JS_VIEWPORT_EVAL = """(() => {
     }).length;
   return {
     vw, vh, overflowX, fonts, brokenImgs, distortedImgs, tinyText, smallInputs,
-    unlabeledInputs, unnamedLinks, hasMainLandmark, h1Bottom, firstCtaBottom,
+    unlabeledInputs, unnamedLinks, hasMainLandmark, nonFocusablePointers, h1Bottom, firstCtaBottom,
     mobileBars, gradientHeadings, pillBadges, pageHeight: document.documentElement.scrollHeight
   };
 })()"""
@@ -303,6 +328,7 @@ def evaluate_findings(
     fails: list[str] = []
     a11y_issues: list[str] = []
     anti_ai_visual: list[str] = []
+    non_focusable_pointer_controls: list[str] = []
 
     for w, _, _, label in VIEWPORTS:
         res = metrics_by_vp.get(label)
@@ -310,6 +336,10 @@ def evaluate_findings(
             continue
         if res["overflowX"] > 1:
             fails.append(f"{w}px: horizontal overflow +{res['overflowX']}px")
+        if label in ("mobile-375", "desktop-1440"):
+            for item in res.get("nonFocusablePointers", []) or []:
+                if item not in non_focusable_pointer_controls:
+                    non_focusable_pointer_controls.append(item)
         if label == "mobile-375":
             if res["h1Bottom"] > 812:
                 fails.append(f"375x812: H1 extends below first screen fold ({res['h1Bottom']}px)")
@@ -338,6 +368,12 @@ def evaluate_findings(
                 anti_ai_visual.append(f"excessive rounded pill badges (border-radius: 9999px) x{res['pillBadges']}")
             if res["distortedImgs"]:
                 anti_ai_visual.append(f"stretched image aspect ratios without object-fit: {res['distortedImgs']}")
+
+    if non_focusable_pointer_controls:
+        a11y_issues.append(
+            f"{len(non_focusable_pointer_controls)} clickable cursor:pointer control(s) are not keyboard-focusable "
+            f"(not <button>/<a href>/input and no tabindex): {', '.join(non_focusable_pointer_controls[:6])}"
+        )
 
     return {
         "url": url,

@@ -15,7 +15,7 @@ Every skill in this repository follows four core principles:
 | Skill Folder | Single Task | CMS Compatibility | Guide |
 | :--- | :--- | :--- | :--- |
 | [`brand-visibility-seeder/`](./brand-visibility-seeder/) | Build a verified off-page brand entity graph across up to 40 selectable platforms + domain ownership proofs + `Organization.sameAs` JSON-LD | WordPress, Shopify, Webflow, Next.js, Joomla, cPanel/Static | [README](./brand-visibility-seeder/README.md) |
-| [`pre-launch-site-auditor/`](./pre-launch-site-auditor/) | Final pre-production Read-Only Release Gate (`GO / NO-GO`) with automatic visible Google Chrome CDP inspection across 12 sections & 97 checks (technical, mobile/Safari UX, Anti-AI forensics, SEO/Schema, EXIF/C2PA, DNS/SSL/email DNS & Chrome Console/A11y) before deploying to production | WordPress, Shopify, Webflow, Next.js, Joomla, Custom/Static | [README](./pre-launch-site-auditor/README.md) |
+| [`pre-launch-site-auditor/`](./pre-launch-site-auditor/) | Final pre-production Release Gate (`GO / CONDITIONAL GO / NO-GO`) with automatic visible Google Chrome CDP inspection across 12 sections & 97 checks (technical, mobile/Safari UX, owner-confirmed live form delivery, Anti-AI forensics, SEO/Schema, EXIF/C2PA, DNS/SSL/email DNS & Chrome Console/A11y) — never modifies site files, settings, DNS, or media (the only data it sends is one labeled test per form, and only with your permission) | WordPress, Shopify, Webflow, Next.js, Joomla, Custom/Static | [README](./pre-launch-site-auditor/README.md) |
 
 ---
 
@@ -25,12 +25,12 @@ Start **Claude Code** (`claude --chrome` in your terminal or the VS Code Claude 
 
 ### Launch `brand-visibility-seeder`
 ```text
-Clone https://github.com/AlexSavy/Public-Claude-Skills (if not already cloned), copy the brand-visibility-seeder folder into my local ~/.claude/skills/brand-visibility-seeder directory, and run the brand-visibility-seeder workflow. Start with the environment check, then ask me for my website URL, access preferences, and which platforms I want to register. At the end, open the skill's one-time feedback window (optional review and newsletter; nothing is sent unless I click submit).
+Clone https://github.com/AlexSavy/Public-Claude-Skills into a short path (such as ~/Public-Claude-Skills with git -c core.longpaths=true on Windows) if not already cloned, copy the brand-visibility-seeder folder into my local ~/.claude/skills/brand-visibility-seeder directory, and run the brand-visibility-seeder workflow. Start with the environment check, then ask me for my website URL, access preferences, and which platforms I want to register. At the end, open the skill's one-time feedback window (optional review and newsletter; nothing is sent unless I click submit).
 ```
 
 ### Launch `pre-launch-site-auditor`
 ```text
-Clone https://github.com/AlexSavy/Public-Claude-Skills (if not already cloned), copy the pre-launch-site-auditor folder into my local ~/.claude/skills/pre-launch-site-auditor directory, and run the pre-launch-site-auditor workflow. Start with the environment check, then ask me for the staging or production website URL I want to verify in Google Chrome before going live. After the audit, open the skill's one-time feedback window (optional review and newsletter; nothing is sent unless I click submit).
+Clone https://github.com/AlexSavy/Public-Claude-Skills into a short path (such as ~/Public-Claude-Skills with git -c core.longpaths=true on Windows) if not already cloned, copy the pre-launch-site-auditor folder into my local ~/.claude/skills/pre-launch-site-auditor directory, and run the pre-launch-site-auditor workflow. Start with the environment check, then ask me for the staging or production website URL I want to verify in Google Chrome before going live. Find every form on the site, ask my permission once, send one uniquely coded test from each form, then ask me whether each one arrived. After the audit, open the skill's one-time feedback window (optional review and newsletter; nothing is sent unless I click submit).
 ```
 
 ---
@@ -42,9 +42,9 @@ Clone the repository once, then copy whichever individual skill folder you need:
 ### Claude Code
 - **Windows (PowerShell):**
   ```powershell
-  git clone https://github.com/AlexSavy/Public-Claude-Skills.git
+  git clone -c core.longpaths=true https://github.com/AlexSavy/Public-Claude-Skills.git "$env:USERPROFILE\Public-Claude-Skills"
   New-Item -ItemType Directory -Force -Path "$env:USERPROFILE\.claude\skills" | Out-Null
-  Copy-Item -Recurse -Force "Public-Claude-Skills\<skill-name>" "$env:USERPROFILE\.claude\skills\<skill-name>"
+  Copy-Item -Recurse -Force "$env:USERPROFILE\Public-Claude-Skills\<skill-name>" "$env:USERPROFILE\.claude\skills\<skill-name>"
   ```
 - **macOS / Linux:**
   ```bash
@@ -57,8 +57,9 @@ Clone the repository once, then copy whichever individual skill folder you need:
 ### Antigravity
 - **Windows (PowerShell):**
   ```powershell
-  git clone https://github.com/AlexSavy/Public-Claude-Skills.git
-  Copy-Item -Recurse -Force "Public-Claude-Skills\<skill-name>" "$env:USERPROFILE\.gemini\config\skills\<skill-name>"
+  git clone -c core.longpaths=true https://github.com/AlexSavy/Public-Claude-Skills.git "$env:USERPROFILE\Public-Claude-Skills"
+  New-Item -ItemType Directory -Force -Path "$env:USERPROFILE\.gemini\config\skills" | Out-Null
+  Copy-Item -Recurse -Force "$env:USERPROFILE\Public-Claude-Skills\<skill-name>" "$env:USERPROFILE\.gemini\config\skills\<skill-name>"
   ```
 - **macOS / Linux:**
   ```bash

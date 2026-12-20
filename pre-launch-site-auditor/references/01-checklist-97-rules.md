@@ -1,6 +1,6 @@
 # Pre-Launch Website Audit & Anti-AI Checklist (97 Checks Across 12 Sections)
 
-> Complete final pre-production reference catalog for `pre-launch-site-auditor`. Every rule is **CMS-agnostic** (applies across **WordPress**, **Shopify**, **Webflow**, **Next.js**, **Joomla**, **Drupal**, and custom static/dynamic stacks) and runs externally in **100% Read-Only Mode** using **real visible Google Chrome (zero-dependency CDP)** + pure Python HTTP/DNS/SSL/EXIF inspection without requiring server or mailbox credentials.
+> Complete final pre-production reference catalog for `pre-launch-site-auditor`. Every rule is **CMS-agnostic** (applies across **WordPress**, **Shopify**, **Webflow**, **Next.js**, **Joomla**, **Drupal**, and custom static/dynamic stacks) and runs externally using **real visible Google Chrome (zero-dependency CDP)** + pure Python HTTP/DNS/SSL/EXIF inspection without requiring server or mailbox credentials. Never modifies site files, settings, DNS, or media. The only data it sends to the site is one labeled test per form, and only with your permission.
 
 ---
 
@@ -171,7 +171,7 @@
 | `91` | **[P1]** | **`DMARC` (`_dmarc`) policy & public `DKIM` selector verification** | `_dmarc.<domain>` publishes a valid `v=DMARC1; p=...` policy and active `DKIM` public keys (`<selector>._domainkey`) resolve cleanly in DNS. |
 | `92` | **[P0]** | **On-page `mailto:` & contact email domain MX validity** | Every email address displayed on the website (`mailto:` links and contact blocks) belongs to a live domain with valid `MX` records (catching domain typos and placeholder addresses). |
 | `93` | **[P1]** | **Optional Owner Self-Check: Inbound contact address delivery** | *(Optional owner check before launching ads — no credentials required by auditor)* Sending 1 external test email to the published contact address (`hello@` / `info@`) arrives cleanly without `550` bounce errors. |
-| `94` | **[P1]** | **Optional Owner Self-Check: Outbound contact-form Inbox placement** | *(Optional owner check before launching ads)* Submitting 1 test inquiry through the site's contact form lands in **Inbox** (not Spam) with `SPF=PASS`, `DKIM=PASS`, and `DMARC=PASS`. |
+| `94` | **[P0]** | **Live form delivery confirmed by the owner** | With the owner's permission, one uniquely coded test is submitted from every unique non-payment form, and the owner confirms where each one arrived (Inbox, Spam, CRM, or not received). |
 
 ---
 

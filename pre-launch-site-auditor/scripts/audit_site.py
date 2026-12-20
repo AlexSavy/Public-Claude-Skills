@@ -1,18 +1,19 @@
 #!/usr/bin/env python3
-"""Universal Read-Only Pre-Launch Website Error, Anti-AI, UX/Safari, SEO/Schema, EXIF/Neural, Server & Email DNS Auditor.
+"""Universal Pre-Launch Website Error, Anti-AI, UX/Safari, SEO/Schema, EXIF/Neural, Server & Email DNS Auditor.
 
 CMS-agnostic (WordPress, Shopify, Webflow, Next.js, Joomla, Drupal, Static/Custom) and cross-platform
 (Windows, macOS, Linux) Python 3.10+ scanner for Claude Code & Antigravity.
 
-STRICT READ-ONLY GUARANTEE:
-  Never modifies remote resources, server configurations, or local website/image files.
-  Writes only diagnostic Markdown and JSON deliverables into `--out-dir`.
+NON-DESTRUCTIVE GUARANTEE:
+  Never modifies site files, settings, DNS, or media. Writes only diagnostic Markdown and JSON
+  deliverables into `--out-dir`. The only data the skill sends to the site is one labeled test
+  per form (during Phase 2.5), and only with owner permission.
 
 Outputs:
   1. `AUDIT_REPORT_<domain>_<date>.md` — comprehensive 12-section (97-check) diagnostic Markdown report
      with embedded Site-Owner & Developer Reference Explanations (Why It Matters + CMS-Agnostic How-To-Fix)
   2. `FIX_SPEC_<domain>_<date>.md`     — prioritized engineering ticket specification (`P0` -> `P1` -> `WARN`)
-  3. `audit_data_<domain>_<date>.json` — structured machine-readable findings
+  3. `audit_data_<domain>_<date>.json` — structured machine-readable findings (including `crawled_urls`)
 """
 from __future__ import annotations
 
@@ -184,6 +185,10 @@ STARTER_SLUG_RX = re.compile(
 )
 STARTER_COPY_RX = re.compile(
     r"Welcome to WordPress\.\s+This is your first post|This is an example page\.\s+It['’]s different from a blog post",
+    re.I,
+)
+ARCHIVE_SLUG_RX = re.compile(
+    r"^/(?:author|category|tag|tags|archive|archives)/[^/]+",
     re.I,
 )
 PRIVACY_SLUG_RX = re.compile(
@@ -768,8 +773,12 @@ class AuditCollector:
         parsed = urllib.parse.urlparse(target_url if "://" in target_url else f"https://{target_url}")
         self.scheme = parsed.scheme or "https"
         self.host = parsed.hostname or ""
+        self.port = parsed.port
         self.apex_host = self.host[4:] if self.host.startswith("www.") else self.host
-        self.origin = f"{self.scheme}://{self.host}"
+        default_port = (self.scheme == "http" and self.port == 80) or (self.scheme == "https" and self.port == 443)
+        self.netloc = f"{self.host}:{self.port}" if (self.port and not default_port) else self.host
+        self.origin = f"{self.scheme}://{self.netloc}"
+        self.is_local = self.host in ("localhost", "127.0.0.1", "::1") or self.host.endswith(".localhost")
         self.detected_cms = "Custom / Static HTML"
         self.findings: list[dict] = []
         self.exif_records: list[dict] = []
@@ -834,143 +843,160 @@ def run_audit(args) -> AuditCollector:
     print(f"[1/5] Checking DNS, SSL/TLS, canonical redirects, and security headers for {origin} ...")
     # --- DNS & Mail DNS (Sections 10 & 11) ---
     sec10 = "10. Server, DNS, SSL & Deployment"
-    dns_a = doh_resolve(host, "A")
-    dns_ns = doh_resolve(apex, "NS")
-    a_ips = [ans.get("data") for ans in dns_a.get("Answer", []) if ans.get("type") == 1]
-    ns_list = [ans.get("data", "").rstrip(".") for ans in dns_ns.get("Answer", []) if ans.get("type") == 2]
-    dns_double = doh_resolve(f"{apex}.{apex}", "A")
-    double_ips = [ans.get("data") for ans in dns_double.get("Answer", []) if ans.get("type") == 1]
-
-    if dns_a.get("Status") == 0 and a_ips:
-        ac.add(sec10, "P0", "OK",
-               "Authoritative DNS resolution & nameservers",
-               f"A records: {', '.join(a_ips)} | NS: {', '.join(ns_list) or '-'}")
-    else:
-        ac.add(sec10, "P0", "FAIL",
-               "Authoritative DNS resolution & nameservers",
-               f"DNS failure Status={dns_a.get('Status')}, A={a_ips}, NS={ns_list}",
-               "Unhealthy DNS zones or mismatched nameserver delegations cause intermittent outages and immediate Googlebot crawl failures.",
-               "Verify nameserver delegation at your domain registrar and ensure an active DNS zone exists on your DNS host without SERVFAIL/REFUSED responses.",
-               "Public resolvers (8.8.8.8 and 1.1.1.1) consistently return the production server A/AAAA records.")
-
-    if double_ips:
-        ac.add(sec10, "P0", "WARN",
-               "Duplicated apex domain check in DNS zone (domain.tld.domain.tld)",
-               f"{apex}.{apex} resolved to {double_ips} (indicates either wildcard DNS or accidental duplicated domain suffix in DNS panel entries).",
-               "Many hosting DNS panels automatically append the domain name when a trailing dot is omitted, breaking mail/DKIM/verification records into domain.com.domain.com.",
-               "Inspect your DNS zone table (Cloudflare / cPanel / VPS DNS manager): replace full domain names in relative host fields with relative labels ('@', 'www', 'mail', '_dmarc', 'default._domainkey') or add a trailing dot.",
-               "No unintended records exist under <domain>.<domain>.")
-    else:
-        ac.add(sec10, "P0", "OK",
-               "No duplicated apex domain suffix in DNS zone",
-               f"{apex}.{apex} returns NXDOMAIN as expected.")
-
-    # External Email DNS checks (Section 11 — zero credentials required)
     sec11 = "11. Domain Email DNS & Contact Address Health"
-    mx_res = doh_resolve(apex, "MX")
-    mx_records = [ans.get("data", "") for ans in mx_res.get("Answer", []) if ans.get("type") == 15]
-    txt_res = doh_resolve(apex, "TXT")
-    txt_records = [ans.get("data", "").strip('"') for ans in txt_res.get("Answer", []) if ans.get("type") == 16]
-    spf_list = [t for t in txt_records if t.lower().lstrip().startswith("v=spf1")]
-    dmarc_res = doh_resolve(f"_dmarc.{apex}", "TXT")
-    dmarc_list = [ans.get("data", "").strip('"') for ans in dmarc_res.get("Answer", []) if "v=dmarc1" in ans.get("data", "").lower()]
-
-    dkim_found = []
-    for sel in ("default", "google", "mail", "selector1", "selector2", "s1", "dkim", "k1", "mandrill", "resend"):
-        dk = doh_resolve(f"{sel}._domainkey.{apex}", "TXT")
-        for ans in dk.get("Answer", []):
-            val = ans.get("data", "").strip('"').replace('" "', "")
-            if "p=" in val:
-                dkim_found.append((sel, len(val)))
-
-    # Verify that primary MX target host actually resolves to an IP (not dead/NXDOMAIN)
-    mx_host_dead = []
-    if mx_records:
-        first_mx_parts = mx_records[0].split()
-        mx_target = first_mx_parts[-1].rstrip(".") if first_mx_parts else ""
-        if mx_target and mx_target != ".":
-            mx_a = doh_resolve(mx_target, "A")
-            mx_aaaa = doh_resolve(mx_target, "AAAA")
-            if not mx_a.get("Answer") and not mx_aaaa.get("Answer"):
-                mx_host_dead.append(f"MX target '{mx_target}' has no A/AAAA DNS record")
-
-    spf_errors = []
-    if len(spf_list) > 1:
-        spf_errors.append(f"Multiple v=spf1 records ({len(spf_list)}) cause permanent SPF PermError")
-    if any("+all" in s.lower() for s in spf_list):
-        spf_errors.append("SPF contains '+all' (allows anyone on the internet to spoof your domain!)")
-
-    mail_missing = []
-    if not mx_records:
-        mail_missing.append("MX")
-    if not spf_list:
-        mail_missing.append("SPF (v=spf1)")
-    if not dmarc_list:
-        mail_missing.append("DMARC (_dmarc)")
-    if not dkim_found:
-        mail_missing.append("DKIM (common selectors)")
-
-    if not mail_missing and not mx_host_dead and not spf_errors:
-        ac.add(sec11, "P0", "OK",
-               "Public email authentication DNS (MX host resolution, single SPF, DKIM, DMARC)",
-               f"MX: {mx_records[0]} | SPF: {spf_list[0][:70]} | DMARC: {dmarc_list[0][:60]} | DKIM selectors: {[s for s, _ in dkim_found]}")
+    if ac.is_local:
+        ac.add(sec10, "P2", "INFO",
+               "Public DNS, SSL/TLS & www-host redirects skipped on local loopback target",
+               f"Local development/staging origin `{origin}` detected — public DNS/SSL/www checks apply when auditing a public domain.")
+        # Still verify /index.html deduplication on local servers
+        idx_hops = trace_redirects(f"{origin}/index.html")
+        if not (
+            (len(idx_hops) == 2 and idx_hops[0]["status"] in (301, 308) and idx_hops[-1]["url"].rstrip("/") == origin.rstrip("/") and idx_hops[-1]["status"] == 200)
+            or (len(idx_hops) == 1 and idx_hops[0]["status"] in (404, 410))
+        ):
+            chain_str = " -> ".join(f"{h['status']} {h['url']}" for h in idx_hops)
+            ac.add(sec10, "P0", "FAIL",
+                   "/index.html duplicate homepage check",
+                   f"/index.html deduplication: {chain_str}",
+                   "A live `200 OK` duplicate at `/index.html` splits PageRank.",
+                   "Configure `/index.html` -> `/` 301 redirect or return 404.",
+                   "`/index.html` either 301-redirects to `/` or returns `404`.")
+        else:
+            ac.add(sec10, "P0", "OK",
+                   "Zero /index.html duplicate homepage",
+                   "`/index.html` returns 404 or 301-redirects cleanly to `/`.")
     else:
-        is_hard_fail = bool(mx_host_dead or spf_errors or "MX" in mail_missing or "SPF (v=spf1)" in mail_missing)
-        ac.add(sec11, "P0" if is_hard_fail else "P1", "FAIL" if is_hard_fail else "WARN",
-               "Public email authentication DNS (MX, single SPF, DKIM, DMARC)",
-               f"Missing/undetected: {mail_missing or 'none'} | SPF errors: {spf_errors or 'none'} | MX host errors: {mx_host_dead or 'none'}",
-               "Broken MX targets, duplicate `v=spf1` records (`PermError`), or missing SPF/DKIM/DMARC records cause Gmail/Outlook to reject contact-form emails (550-5.7.26) or allow domain spoofing.",
-               "Publish valid `MX` records pointing to a resolvable mail host, merge SPF into **one** `TXT v=spf1 ... ~all` record, configure 2048-bit `DKIM`, and add `TXT _dmarc` (`v=DMARC1; p=none;` or `quarantine`/`reject`).",
-               "MX, single SPF, DKIM, and DMARC resolve cleanly on public DNS (8.8.8.8 / 1.1.1.1).")
+        dns_a = doh_resolve(host, "A")
+        dns_ns = doh_resolve(apex, "NS")
+        a_ips = [ans.get("data") for ans in dns_a.get("Answer", []) if ans.get("type") == 1]
+        ns_list = [ans.get("data", "").rstrip(".") for ans in dns_ns.get("Answer", []) if ans.get("type") == 2]
+        dns_double = doh_resolve(f"{apex}.{apex}", "A")
+        double_ips = [ans.get("data") for ans in dns_double.get("Answer", []) if ans.get("type") == 1]
 
-    ac.add(sec11, "P2", "INFO",
-           "Optional owner self-check before paid traffic: 1 test contact-form submission",
-           "External email DNS was verified automatically without requiring mailbox credentials. Before launching ads, send 1 test inquiry via your contact form to confirm it lands in Inbox (not Spam).",
-           "Informational pre-launch reminder only (no mailbox access needed by this auditor).")
+        if dns_a.get("Status") == 0 and a_ips:
+            ac.add(sec10, "P0", "OK",
+                   "Authoritative DNS resolution & nameservers",
+                   f"A records: {', '.join(a_ips)} | NS: {', '.join(ns_list) or '-'}")
+        else:
+            ac.add(sec10, "P0", "FAIL",
+                   "Authoritative DNS resolution & nameservers",
+                   f"DNS failure Status={dns_a.get('Status')}, A={a_ips}, NS={ns_list}",
+                   "Unhealthy DNS zones or mismatched nameserver delegations cause intermittent outages and immediate Googlebot crawl failures.",
+                   "Verify nameserver delegation at your domain registrar and ensure an active DNS zone exists on your DNS host without SERVFAIL/REFUSED responses.",
+                   "Public resolvers (8.8.8.8 and 1.1.1.1) consistently return the production server A/AAAA records.")
 
-    # SSL check
-    ssl_info = inspect_ssl_cert(host)
-    if ssl_info["valid"] and ssl_info["days_left"] >= 14:
-        ac.add(sec10, "P0", "OK",
-               "HTTPS SSL/TLS certificate validity & expiration window",
-               f"Issuer: {ssl_info['issuer']} | Valid for {ssl_info['days_left']} more days (until {ssl_info['not_after']})")
-    else:
-        ac.add(sec10, "P0", "FAIL",
-               "HTTPS SSL/TLS certificate validity & expiration window",
-               f"SSL issue: valid={ssl_info['valid']}, days_left={ssl_info['days_left']}, error={ssl_info['error']}",
-               "Expired, self-signed, or hostname-mismatched certificates trigger full-screen browser security warnings and halt search indexing.",
-               "Renew or issue a valid SSL/TLS certificate covering both apex and www, ensure `/.well-known/acme-challenge/` is excluded from rewrite rules / symlink blocks so automated renewal succeeds, and reload your web server.",
-               "HTTPS loads cleanly with a trusted certificate and >14 days remaining validity.")
+        if double_ips:
+            ac.add(sec10, "P0", "WARN",
+                   "Duplicated apex domain check in DNS zone (domain.tld.domain.tld)",
+                   f"{apex}.{apex} resolved to {double_ips} (indicates either wildcard DNS or accidental duplicated domain suffix in DNS panel entries).",
+                   "Many hosting DNS panels automatically append the domain name when a trailing dot is omitted, breaking mail/DKIM/verification records into domain.com.domain.com.",
+                   "Inspect your DNS zone table (Cloudflare / cPanel / VPS DNS manager): replace full domain names in relative host fields with relative labels ('@', 'www', 'mail', '_dmarc', 'default._domainkey') or add a trailing dot.",
+                   "No unintended records exist under <domain>.<domain>.")
+        else:
+            ac.add(sec10, "P0", "OK",
+                   "No duplicated apex domain suffix in DNS zone",
+                   f"{apex}.{apex} returns NXDOMAIN as expected.")
 
-    # Redirects: http, www/non-www, and /index.html deduplication
-    alt_host = apex if host.startswith("www.") else f"www.{apex}"
-    redirect_checks = [
-        (f"http://{host}/", f"{origin}/", "http -> https", False),
-        (f"https://{alt_host}/", f"{origin}/", f"{alt_host} -> {host}", False),
-        (f"{origin}/index.html", f"{origin}/", "/index.html deduplication", True),
-    ]
-    bad_redirects = []
-    for src_u, expected_u, label, allow_404 in redirect_checks:
-        hops = trace_redirects(src_u)
-        if len(hops) == 2 and hops[0]["status"] in (301, 308) and hops[-1]["url"].rstrip("/") == expected_u.rstrip("/") and hops[-1]["status"] == 200:
-            continue
-        # On dynamic CMS stacks (WordPress, Next.js, Shopify, etc.), /index.html returning 404/410 is clean & non-duplicated
-        if allow_404 and len(hops) == 1 and hops[0]["status"] in (404, 410):
-            continue
-        chain_str = " -> ".join(f"{h['status']} {h['url']}" for h in hops)
-        bad_redirects.append(f"{label}: {chain_str}")
+        # External Email DNS checks (Section 11 — zero credentials required)
+        mx_res = doh_resolve(apex, "MX")
+        mx_records = [ans.get("data", "") for ans in mx_res.get("Answer", []) if ans.get("type") == 15]
+        txt_res = doh_resolve(apex, "TXT")
+        txt_records = [ans.get("data", "").strip('"') for ans in txt_res.get("Answer", []) if ans.get("type") == 16]
+        spf_list = [t for t in txt_records if t.lower().lstrip().startswith("v=spf1")]
+        dmarc_res = doh_resolve(f"_dmarc.{apex}", "TXT")
+        dmarc_list = [ans.get("data", "").strip('"') for ans in dmarc_res.get("Answer", []) if "v=dmarc1" in ans.get("data", "").lower()]
 
-    if not bad_redirects:
-        ac.add(sec10, "P0", "OK",
-               "Single-hop 301/308 canonical redirects (HTTP, www/non-www) & zero /index.html duplicate",
-               "Protocol/host variants redirect in 1 permanent hop to HTTPS, and /index.html does not expose a duplicate 200 OK homepage.")
-    else:
-        ac.add(sec10, "P0", "FAIL",
-               "Single-hop 301/308 canonical redirects (HTTP, www/non-www) or live /index.html duplicate",
-               " ; ".join(bad_redirects),
-               "Multi-hop redirect chains, 302 temporary redirects, or a live `200 OK` duplicate at `/index.html` split PageRank and cause duplicate-host indexing in Google.",
-               "Configure direct 1-hop permanent 301/308 redirects for `http://` -> `https://` and `www` <-> non-`www` (plus `/index.html` -> `/` on static servers where `/index.html` would otherwise return `200 OK`).",
-               "Every non-canonical protocol/host variant redirects in 1 permanent hop, and `/index.html` either 301-redirects to `/` or returns `404`.")
+        dkim_found = []
+        for sel in ("default", "google", "mail", "selector1", "selector2", "s1", "dkim", "k1", "mandrill", "resend"):
+            dk = doh_resolve(f"{sel}._domainkey.{apex}", "TXT")
+            for ans in dk.get("Answer", []):
+                val = ans.get("data", "").strip('"').replace('" "', "")
+                if "p=" in val:
+                    dkim_found.append((sel, len(val)))
+
+        # Verify that primary MX target host actually resolves to an IP (not dead/NXDOMAIN)
+        mx_host_dead = []
+        if mx_records:
+            first_mx_parts = mx_records[0].split()
+            mx_target = first_mx_parts[-1].rstrip(".") if first_mx_parts else ""
+            if mx_target and mx_target != ".":
+                mx_a = doh_resolve(mx_target, "A")
+                mx_aaaa = doh_resolve(mx_target, "AAAA")
+                if not mx_a.get("Answer") and not mx_aaaa.get("Answer"):
+                    mx_host_dead.append(f"MX target '{mx_target}' has no A/AAAA DNS record")
+
+        spf_errors = []
+        if len(spf_list) > 1:
+            spf_errors.append(f"Multiple v=spf1 records ({len(spf_list)}) cause permanent SPF PermError")
+        if any("+all" in s.lower() for s in spf_list):
+            spf_errors.append("SPF contains '+all' (allows anyone on the internet to spoof your domain!)")
+
+        mail_missing = []
+        if not mx_records:
+            mail_missing.append("MX")
+        if not spf_list:
+            mail_missing.append("SPF (v=spf1)")
+        if not dmarc_list:
+            mail_missing.append("DMARC (_dmarc)")
+        if not dkim_found:
+            mail_missing.append("DKIM (common selectors)")
+
+        if not mail_missing and not mx_host_dead and not spf_errors:
+            ac.add(sec11, "P0", "OK",
+                   "Public email authentication DNS (MX host resolution, single SPF, DKIM, DMARC)",
+                   f"MX: {mx_records[0]} | SPF: {spf_list[0][:70]} | DMARC: {dmarc_list[0][:60]} | DKIM selectors: {[s for s, _ in dkim_found]}")
+        else:
+            is_hard_fail = bool(mx_host_dead or spf_errors or "MX" in mail_missing or "SPF (v=spf1)" in mail_missing)
+            ac.add(sec11, "P0" if is_hard_fail else "P1", "FAIL" if is_hard_fail else "WARN",
+                   "Public email authentication DNS (MX, single SPF, DKIM, DMARC)",
+                   f"Missing/undetected: {mail_missing or 'none'} | SPF errors: {spf_errors or 'none'} | MX host errors: {mx_host_dead or 'none'}",
+                   "Broken MX targets, duplicate `v=spf1` records (`PermError`), or missing SPF/DKIM/DMARC records cause Gmail/Outlook to reject contact-form emails (550-5.7.26) or allow domain spoofing.",
+                   "Publish valid `MX` records pointing to a resolvable mail host, merge SPF into **one** `TXT v=spf1 ... ~all` record, configure 2048-bit `DKIM`, and add `TXT _dmarc` (`v=DMARC1; p=none;` or `quarantine`/`reject`).",
+                   "MX, single SPF, DKIM, and DMARC resolve cleanly on public DNS (8.8.8.8 / 1.1.1.1).")
+
+        # SSL check
+        ssl_info = inspect_ssl_cert(host)
+        if ssl_info["valid"] and ssl_info["days_left"] >= 14:
+            ac.add(sec10, "P0", "OK",
+                   "HTTPS SSL/TLS certificate validity & expiration window",
+                   f"Issuer: {ssl_info['issuer']} | Valid for {ssl_info['days_left']} more days (until {ssl_info['not_after']})")
+        else:
+            ac.add(sec10, "P0", "FAIL",
+                   "HTTPS SSL/TLS certificate validity & expiration window",
+                   f"SSL issue: valid={ssl_info['valid']}, days_left={ssl_info['days_left']}, error={ssl_info['error']}",
+                   "Expired, self-signed, or hostname-mismatched certificates trigger full-screen browser security warnings and halt search indexing.",
+                   "Renew or issue a valid SSL/TLS certificate covering both apex and www, ensure `/.well-known/acme-challenge/` is excluded from rewrite rules / symlink blocks so automated renewal succeeds, and reload your web server.",
+                   "HTTPS loads cleanly with a trusted certificate and >14 days remaining validity.")
+
+        # Redirects: http, www/non-www, and /index.html deduplication
+        alt_host = apex if host.startswith("www.") else f"www.{apex}"
+        redirect_checks = [
+            (f"http://{host}/", f"{origin}/", "http -> https", False),
+            (f"https://{alt_host}/", f"{origin}/", f"{alt_host} -> {host}", False),
+            (f"{origin}/index.html", f"{origin}/", "/index.html deduplication", True),
+        ]
+        bad_redirects = []
+        for src_u, expected_u, label, allow_404 in redirect_checks:
+            hops = trace_redirects(src_u)
+            if len(hops) == 2 and hops[0]["status"] in (301, 308) and hops[-1]["url"].rstrip("/") == expected_u.rstrip("/") and hops[-1]["status"] == 200:
+                continue
+            # On dynamic CMS stacks (WordPress, Next.js, Shopify, etc.), /index.html returning 404/410 is clean & non-duplicated
+            if allow_404 and len(hops) == 1 and hops[0]["status"] in (404, 410):
+                continue
+            chain_str = " -> ".join(f"{h['status']} {h['url']}" for h in hops)
+            bad_redirects.append(f"{label}: {chain_str}")
+
+        if not bad_redirects:
+            ac.add(sec10, "P0", "OK",
+                   "Single-hop 301/308 canonical redirects (HTTP, www/non-www) & zero /index.html duplicate",
+                   "Protocol/host variants redirect in 1 permanent hop to HTTPS, and /index.html does not expose a duplicate 200 OK homepage.")
+        else:
+            ac.add(sec10, "P0", "FAIL",
+                   "Single-hop 301/308 canonical redirects (HTTP, www/non-www) or live /index.html duplicate",
+                   " ; ".join(bad_redirects),
+                   "Multi-hop redirect chains, 302 temporary redirects, or a live `200 OK` duplicate at `/index.html` split PageRank and cause duplicate-host indexing in Google.",
+                   "Configure direct 1-hop permanent 301/308 redirects for `http://` -> `https://` and `www` <-> non-`www` (plus `/index.html` -> `/` on static servers where `/index.html` would otherwise return `200 OK`).",
+                   "Every non-canonical protocol/host variant redirects in 1 permanent hop, and `/index.html` either 301-redirects to `/` or returns `404`.")
 
     # Root response headers & CMS auto-detection
     home_resp = http_fetch(f"{origin}/")
@@ -1289,7 +1315,9 @@ def run_audit(args) -> AuditCollector:
     svgs_missing_dims = []
     unicode_flag_pages = []
     placeholder_hits = []
+    heading_glued_space_hits = []
     starter_cms_hits = []
+    indexable_archive_pages = []
     pre_code_html_leaks = []
     strong_spam_pages = []
     thin_pages = []
@@ -1558,11 +1586,19 @@ def run_audit(args) -> AuditCollector:
             unicode_flag_pages.append(p_path)
 
         # Detect live default CMS starter / demo content (/hello-world/, /sample-page/, /category/uncategorized/)
+        # and separate intentional author/category/tag archive pages so neither duplicates thin_pages.
+        is_starter_page = False
+        is_archive_page = False
         if not is_noindex:
             if STARTER_SLUG_RX.search(p_path) or STARTER_COPY_RX.search(vis_text):
                 starter_cms_hits.append(f"{p_path} (default CMS starter/demo page is live & indexable)")
+                is_starter_page = True
             elif "/category/uncategorized" in p_path.lower():
                 starter_cms_hits.append(f"{p_path} (default WordPress 'Uncategorized' archive is indexable)")
+                is_starter_page = True
+            elif ARCHIVE_SLUG_RX.search(p_path):
+                indexable_archive_pages.append(f"{p_path} ({len(words)} words)")
+                is_archive_page = True
 
         for ph_label, ph_rx in PLACEHOLDER_PATTERNS:
             if ph_rx.search(raw_html if "HTML omitted" in ph_label else vis_text):
@@ -1571,7 +1607,7 @@ def run_audit(args) -> AuditCollector:
         for h_tag, h_inner in re.findall(r"<(h[12])\b[^>]*>(.*?)</\1>", raw_html, flags=re.I | re.S):
             m_glued = re.search(r"([A-Za-z\u0400-\u04FF]{2,})</(?:span|strong|em|b|i|mark)>([A-Za-z\u0400-\u04FF]{2,})", h_inner)
             if m_glued and (m_glued.group(1)[-1].isupper() or m_glued.group(2)[0].isupper()):
-                placeholder_hits.append(f"{p_path}: missing space across inline tag in <{h_tag.lower()}> ('{m_glued.group(1)}{m_glued.group(2)}')")
+                heading_glued_space_hits.append(f"{p_path}: missing space across inline tag in <{h_tag.lower()}> ('{m_glued.group(1)}{m_glued.group(2)}')")
                 break
         for old_n in old_names:
             if re.search(rf"\b{re.escape(old_n)}\b", vis_text, re.I):
@@ -1586,7 +1622,7 @@ def run_audit(args) -> AuditCollector:
         if strong_p_cnt > 0:
             strong_spam_pages.append(f"{p_path} ({strong_p_cnt} para)")
 
-        if len(words) < 300 and not legal_slug_rx.search(p_path):
+        if len(words) < 300 and not legal_slug_rx.search(p_path) and not is_starter_page and not is_archive_page:
             thin_pages.append(f"{p_path} ({len(words)} words)")
 
         if re.search(r"\b(?:PWA|web\s*app\s*manifest|install\s+app|add\s+to\s+home\s+screen)\b", vis_text, re.I):
@@ -1947,6 +1983,14 @@ def run_audit(args) -> AuditCollector:
                "Form safety & Privacy Policy compliance (zero unexpected password fields or pre-checked boxes)",
                "Public forms contain 0 unexpected password fields, 0 pre-checked checkboxes, and link to a live Privacy Policy." if pages_with_lead_forms else "Public pages contain 0 unexpected password fields and 0 pre-checked checkboxes.")
 
+    if pages_with_lead_forms:
+        ac.add(sec11, "P0", "MANUAL",
+               "Live form delivery not confirmed yet",
+               f"Forms found on {len(pages_with_lead_forms)} page(s): {pages_with_lead_forms[:6]}",
+               "A form can show a success message while its emails never arrive, so leads are lost silently.",
+               "Run Phase 2.5: submit one coded test per unique form and confirm where each one arrived.",
+               "The owner confirms receipt of every coded test.")
+
     sec12 = "12. Browser Console, Accessibility & Code Security"
     if secret_leaks:
         ac.add(sec12, "P0", "FAIL",
@@ -1984,17 +2028,41 @@ def run_audit(args) -> AuditCollector:
                "Delete default demo posts/pages (`/hello-world/`, `/sample-page/`) in your CMS and set empty taxonomy/author archives (`/category/uncategorized/`) to `noindex` (or remove them from `sitemap.xml`).",
                "Zero default CMS demo posts/pages or empty 'Uncategorized' archives remain live or listed in `sitemap.xml`.")
 
-    if placeholder_hits or pre_code_html_leaks or thin_pages:
-        ac.add("6. Copy, Localization & Content Integrity", "P0" if (placeholder_hits or pre_code_html_leaks) else "P1", "FAIL",
-               "Copy hygiene: leftover placeholders, accidental <pre><code> HTML blocks, or thin pages (<300 words)",
-               f"Placeholders/encoding: {placeholder_hits[:5]} | Raw HTML rendered as <pre><code>: {pre_code_html_leaks} | Thin pages (<300 words): {thin_pages[:4]}",
-               "Unreplaced template tokens, mojibake encoding errors, or 4-space-indented HTML rendered as raw code blocks destroy user trust and trigger Google's thin/low-quality content filters.",
-               "Clean up leftover template tokens/mojibake, remove 4-space leading indentation inside Markdown shortcodes/blocks, and expand or consolidate thin content pages.",
-               "Zero placeholder leaks, clean UTF-8 text, proper HTML rendering, and substantive content depth.")
+    if placeholder_hits or pre_code_html_leaks:
+        ac.add("6. Copy, Localization & Content Integrity", "P0", "FAIL",
+               "Copy hygiene: leftover placeholders, broken UTF-8 encoding, or accidental <pre><code> HTML blocks",
+               f"Placeholders/encoding: {placeholder_hits[:5] or '0'} | Raw HTML rendered as <pre><code>: {pre_code_html_leaks or '0'}",
+               "Unreplaced template tokens, mojibake encoding errors, or 4-space-indented HTML rendered as raw code blocks destroy user trust and look broken in search snippets.",
+               "Clean up leftover template tokens/mojibake and remove 4-space leading indentation inside Markdown shortcodes/blocks.",
+               "Zero placeholder leaks, clean UTF-8 text, and proper HTML rendering.")
     else:
         ac.add("6. Copy, Localization & Content Integrity", "P0", "OK",
                "Copy hygiene, UTF-8 encoding & Markdown/HTML rendering integrity",
                "Zero leftover placeholders, mojibake sequences, or broken `<pre><code>` HTML blocks detected.")
+
+    if heading_glued_space_hits:
+        ac.add("6. Copy, Localization & Content Integrity", "P1", "FAIL",
+               "Missing space across inline tags inside headings (<h1>/<h2>)",
+               "; ".join(heading_glued_space_hits[:6]),
+               "Adjacent inline tags without separating whitespace (e.g. `<h1><span>Brand</span>agency</h1>`) merge words visually and in search engine heading extraction.",
+               "Insert a literal space (or `&nbsp;` where appropriate) before or after the styled `<span>`/`<strong>` tag inside the heading.",
+               "All `<h1>`/`<h2>` headings read cleanly with proper word spacing.")
+
+    if thin_pages:
+        ac.add("6. Copy, Localization & Content Integrity", "P1", "WARN",
+               "Thin content pages (<300 words)",
+               f"{len(thin_pages)} page(s) below 300 words: {', '.join(thin_pages[:6])}",
+               "Non-utility pages with very little body copy often struggle to rank or trigger thin-content quality filters.",
+               "Expand thin pages with substantive, helpful information or consolidate redundant stubs into a comprehensive parent page.",
+               "Core indexable content pages carry substantive depth (>=300 words) or are intentionally concise utility routes.")
+
+    if indexable_archive_pages:
+        ac.add("6. Copy, Localization & Content Integrity", "P1", "WARN",
+               "Indexable author / category / taxonomy archive pages",
+               f"{len(indexable_archive_pages)} indexable archive page(s): {', '.join(indexable_archive_pages[:6])}",
+               "Keeping author and category archives indexable is often an intentional editorial choice on multi-author blogs, but empty or single-post archives can create thin archive sprawl.",
+               "Confirm whether these author/category archives are intentionally public landing pages; if not needed in Google Search, set thin/unused taxonomy or author archives to `noindex`.",
+               "Only intentional, populated archive hubs remain indexable in `sitemap.xml`.")
 
     if svgs_missing_dims or unicode_flag_pages:
         ac.add("3. Layout, Mobile UX & Safari/WebKit", "P1", "WARN",
@@ -2338,19 +2406,19 @@ def run_audit(args) -> AuditCollector:
                         sec12,
                         "P1",
                         "WARN",
-                        "Accessibility landmarks, dialog ARIA & form <label> bindings",
+                        "Accessibility landmarks, keyboard focusability, dialog ARIA & form <label> bindings",
                         " ; ".join(vp_a11y[:6]),
-                        "Unlabeled form controls, missing `<main>` landmarks, or `<aside role='dialog'>` semantics impair keyboard and screen-reader navigation.",
-                        "Wrap primary page content in `<main>`, bind every `<input>`/`<select>`/`<textarea>` to an explicit `<label>` or `aria-label`, and use `<div role='dialog' aria-modal='true'>` or `<dialog>`.",
-                        "Zero unlabeled form inputs and clean landmark/dialog ARIA structure in Chrome."
+                        "Unlabeled form controls, missing `<main>` landmarks, `<aside role='dialog'>` semantics, or clickable `cursor: pointer` elements built on non-focusable `<span>`/`<div>` tags prevent keyboard (`Tab`/`Enter`/`Space`/`Escape`) and screen-reader users from operating menus, dropdowns, and FAQs.",
+                        "Confirm in Phase 2 using only `Tab`, `Enter`, `Space`, and `Escape`. Replace clickable `<span>`/`<div>` controls with semantic `<button>` or `<a href>` elements (or add `role='button' tabindex='0'` + keyboard handlers), wrap primary content in `<main>`, and bind every form control to a `<label>` or `aria-label`.",
+                        "Every interactive control is reachable and operable via keyboard (`Tab`/`Enter`/`Space`/`Escape`), form inputs are labeled, and `<main>` landmark is present."
                     )
                 else:
                     ac.add(
                         sec12,
                         "P1",
                         "OK",
-                        "Accessibility landmarks, dialog ARIA & form <label> bindings",
-                        "Verified live in Google Chrome: `<main>` landmark present and all form controls properly labeled."
+                        "Accessibility landmarks, keyboard focusability, dialog ARIA & form <label> bindings",
+                        "Verified live in Google Chrome: `<main>` landmark present, form controls labeled, and 0 non-focusable `cursor: pointer` traps detected."
                     )
             else:
                 ac.add(
@@ -2385,72 +2453,149 @@ def run_audit(args) -> AuditCollector:
     return ac
 
 
-def write_deliverables(ac: AuditCollector, out_dir: pathlib.Path, mode: str) -> dict[str, pathlib.Path]:
-    out_dir.mkdir(parents=True, exist_ok=True)
-    stamp = dt.datetime.now().strftime("%Y-%m-%d")
-    slug = re.sub(r"[^a-zA-Z0-9.\-]+", "_", ac.host)
+def compute_counts_and_verdict(findings: list[dict], pages_crawled: int, images_inspected: int) -> tuple[dict, str]:
+    fails_p0 = [f for f in findings if f["status"] == "FAIL" and f["prio"] == "P0"]
+    fails_p1 = [f for f in findings if f["status"] == "FAIL" and f["prio"] == "P1"]
+    warns = [f for f in findings if f["status"] == "WARN"]
+    oks = [f for f in findings if f["status"] == "OK"]
+    manuals = [f for f in findings if f["status"] == "MANUAL"]
+    open_p0_manual = [f for f in manuals if f["prio"] == "P0"]
 
-    fails_p0 = [f for f in ac.findings if f["status"] == "FAIL" and f["prio"] == "P0"]
-    fails_p1 = [f for f in ac.findings if f["status"] == "FAIL" and f["prio"] == "P1"]
-    warns = [f for f in ac.findings if f["status"] == "WARN"]
-    oks = [f for f in ac.findings if f["status"] == "OK"]
-    manuals = [f for f in ac.findings if f["status"] == "MANUAL"]
-    actionable = [f for f in ac.findings if f["status"] in ("FAIL", "WARN")]
+    if fails_p0:
+        verdict = "NO-GO (RELEASE BLOCKED — CRITICAL P0 ISSUES FOUND)"
+    elif fails_p1:
+        verdict = "CONDITIONAL GO (FIX P1 ISSUES BEFORE RELEASE)"
+    elif open_p0_manual:
+        verdict = "CONDITIONAL GO (CRITICAL MANUAL CHECKS STILL OPEN)"
+    else:
+        verdict = "GO (ZERO CRITICAL BLOCKERS DETECTED)"
+
+    counts = {
+        "p0_fail": len(fails_p0),
+        "p1_fail": len(fails_p1),
+        "warn": len(warns),
+        "ok": len(oks),
+        "manual": len(manuals),
+        "pages_crawled": pages_crawled,
+        "images_inspected": images_inspected,
+    }
+    return counts, verdict
+
+
+def _render_forms_markdown_block(forms: list[dict]) -> list[str]:
+    if not forms:
+        return []
+    badge_map = {
+        "OK": "🟢 OK",
+        "P0 FAIL": "🔴 P0 FAIL",
+        "P1 FAIL": "🟠 P1 FAIL",
+        "P0 MANUAL": "🔵 P0 MANUAL",
+        "P1 MANUAL": "🔵 P1 MANUAL",
+        "INFO": "ℹ️ INFO",
+    }
+    out = [
+        "",
+        "---",
+        "",
+        "## Live Form Delivery Verification (Phase 2.5)",
+        "",
+        "| ID | Kind | Action | Pages | Test Code | CAPTCHA / Honeypot | Site Response | Owner Delivery | Details (Fields / Reply-To / Autoreply) | Status |",
+        "| :---: | :--- | :---: | :--- | :---: | :--- | :--- | :---: | :--- | :---: |",
+    ]
+    any_submitted = False
+    for fm in forms:
+        fid = str(fm.get("id") or "-")
+        kind = str(fm.get("kind") or "-")
+        act = str(fm.get("action") or "-")
+        pages = ", ".join(f"`{p}`" for p in (fm.get("pages") or [])[:6]) or "-"
+        if len(fm.get("pages") or []) > 6:
+            pages += f" (+{len(fm['pages']) - 6} more)"
+        code = f"`{fm['code']}`" if fm.get("code") else "-"
+        hp_list = fm.get("honeypot_fields") or []
+        cap_hp_parts = []
+        if fm.get("captcha"):
+            cap_hp_parts.append("CAPTCHA")
+        if hp_list:
+            cap_hp_parts.append(f"honeypot ({', '.join(hp_list[:2])} left empty)")
+        cap_hp = ", ".join(cap_hp_parts) if cap_hp_parts else "-"
+        sr = str(fm.get("site_response") or "-")
+        if fm.get("submitted_at"):
+            any_submitted = True
+            sr = f"{sr} ({fm['submitted_at']})"
+        deliv = str(fm.get("delivery") or "-")
+        detail_bits = []
+        if fm.get("all_fields_received"):
+            detail_bits.append(f"fields={fm['all_fields_received']}")
+        if fm.get("reply_to_correct"):
+            detail_bits.append(f"reply-to={fm['reply_to_correct']}")
+        if fm.get("autoreply"):
+            detail_bits.append(f"autoreply={fm['autoreply']}")
+        if fm.get("consent_ticked"):
+            detail_bits.append("required consent ticked (owner-approved)")
+        if fm.get("notes"):
+            detail_bits.append(str(fm["notes"]))
+        details = "; ".join(detail_bits).replace("|", "\\|") if detail_bits else "-"
+        ev_status = str(fm.get("evaluated_status") or "-")
+        st_cell = badge_map.get(ev_status, ev_status)
+        out.append(
+            f"| **{fid}** | {kind} | `{act}` | {pages} | {code} | {cap_hp} | "
+            f"{sr.replace('|', '/')} | `{deliv}` | {details} | **{st_cell}** |"
+        )
+    if any_submitted:
+        out.extend([
+            "",
+            "> **Cleanup Reminder:** Delete the coded `PLSA-*` test entries above from your CRM, form plugin storage, and mailing lists before launch.",
+        ])
+    return out
+
+
+def render_markdown_deliverables(data: dict, out_dir: pathlib.Path, mode: str = "both") -> dict[str, pathlib.Path]:
+    out_dir.mkdir(parents=True, exist_ok=True)
+    origin = str(data.get("target") or "").rstrip("/")
+    host = urllib.parse.urlparse(origin).hostname or str(data.get("host") or "site")
+    detected_cms = str(data.get("detected_stack") or "Custom Web Stack")
+    stamp = str(data.get("date") or dt.datetime.now().strftime("%Y-%m-%d"))
+    slug = re.sub(r"[^a-zA-Z0-9.\-]+", "_", host)
+
+    findings = list(data.get("findings") or [])
+    anti_ai_pages = list(data.get("anti_ai_pages") or [])
+    exif_records = list(data.get("exif_records") or [])
+    forms = list(data.get("forms") or [])
+    pages_crawled = int((data.get("counts") or {}).get("pages_crawled") or len(data.get("crawled_urls") or []))
+
+    counts, verdict = compute_counts_and_verdict(findings, pages_crawled, len(exif_records))
+    data["counts"] = counts
+    data["verdict"] = verdict
+
+    fails_p0 = [f for f in findings if f["status"] == "FAIL" and f["prio"] == "P0"]
+    fails_p1 = [f for f in findings if f["status"] == "FAIL" and f["prio"] == "P1"]
+    warns = [f for f in findings if f["status"] == "WARN"]
+    oks = [f for f in findings if f["status"] == "OK"]
+    manuals = [f for f in findings if f["status"] == "MANUAL"]
+    actionable = [f for f in findings if f["status"] in ("FAIL", "WARN")]
     prio_rank = {"P0": 0, "P1": 1, "P2": 2}
     status_rank = {"FAIL": 0, "WARN": 1}
     actionable.sort(key=lambda x: (prio_rank.get(x["prio"], 9), status_rank.get(x["status"], 9), x["section"]))
 
-    verdict = (
-        "NO-GO (RELEASE BLOCKED — CRITICAL P0 ISSUES FOUND)"
-        if fails_p0
-        else ("CONDITIONAL GO (FIX P1 ISSUES BEFORE RELEASE)" if fails_p1 else "GO (ZERO CRITICAL BLOCKERS DETECTED)")
-    )
+    no_m = sum(1 for x in exif_records if x["status"] == "NO_META")
+    has_m = sum(1 for x in exif_records if x["status"] == "HAS_META")
+    ai_m = sum(1 for x in exif_records if x["status"] == "AI_NEURAL")
+    raw_dim_m = sum(1 for x in exif_records if x.get("is_raw_ai_dims"))
 
     written: dict[str, pathlib.Path] = {}
-
-    json_path = out_dir / f"audit_data_{slug}_{stamp}.json"
-    json_path.write_text(
-        json.dumps({
-            "target": ac.origin,
-            "detected_stack": ac.detected_cms,
-            "date": stamp,
-            "verdict": verdict,
-            "counts": {
-                "p0_fail": len(fails_p0),
-                "p1_fail": len(fails_p1),
-                "warn": len(warns),
-                "ok": len(oks),
-                "manual": len(manuals),
-                "pages_crawled": len(ac.crawled_pages),
-                "images_inspected": len(ac.exif_records),
-            },
-            "viewport_probe": ac.viewport_results,
-            "anti_ai_pages": ac.anti_ai_pages,
-            "title_overlap_pairs": ac.title_overlap_pairs,
-            "exif_records": ac.exif_records,
-            "findings": ac.findings,
-        }, ensure_ascii=False, indent=2),
-        encoding="utf-8",
-    )
-    written["json"] = json_path
-
-    no_m = sum(1 for x in ac.exif_records if x["status"] == "NO_META")
-    has_m = sum(1 for x in ac.exif_records if x["status"] == "HAS_META")
-    ai_m = sum(1 for x in ac.exif_records if x["status"] == "AI_NEURAL")
-    raw_dim_m = sum(1 for x in ac.exif_records if x.get("is_raw_ai_dims"))
 
     # 1. Comprehensive Audit Report & Owner/Developer Reference Handbook (.md)
     if mode in ("report", "both"):
         rep_path = out_dir / f"AUDIT_REPORT_{slug}_{stamp}.md"
         lines = [
-            f"# Pre-Launch Site Audit Report: `{ac.host}`",
+            f"# Pre-Launch Site Audit Report: `{host}`",
             "",
-            f"- **Target URL:** {ac.origin}/",
-            f"- **Detected Stack / CMS:** {ac.detected_cms}",
-            f"- **Audit Date:** {stamp} *(100% Read-Only Mode — zero website or media files were modified)*",
+            f"- **Target URL:** {origin}/",
+            f"- **Detected Stack / CMS:** {detected_cms}",
+            f"- **Audit Date:** {stamp} *(Never modifies site files, settings, DNS, or media. The only data it sends to the site is one labeled test per form, and only with your permission.)*",
             f"- **Release Verdict:** **{verdict}**",
             f"- **Scorecard:** 🔴 `P0 Critical`: **{len(fails_p0)}** · 🟠 `P1 High`: **{len(fails_p1)}** · 🟡 `Warnings`: **{len(warns)}** · 🟢 `Passed`: **{len(oks)}** · 🔵 `Manual Verification`: **{len(manuals)}**",
-            f"- **Coverage:** Crawled pages: **{len(ac.crawled_pages)}** · Inspected images (Read-Only EXIF/C2PA/Dimensions): **{len(ac.exif_records)}**",
+            f"- **Coverage:** Crawled pages: **{pages_crawled}** · Inspected images (Read-Only EXIF/C2PA/Dimensions): **{len(exif_records)}**",
             "",
             "---",
             "",
@@ -2460,8 +2605,8 @@ def write_deliverables(ac: AuditCollector, out_dir: pathlib.Path, mode: str) -> 
             "| :--- | :---: | :--- | :--- | :--- |",
         ]
         badge_map = {"FAIL": "🔴 FAIL", "WARN": "🟡 WARN", "OK": "🟢 OK", "INFO": "ℹ️ FACT", "MANUAL": "🔵 MANUAL"}
-        order_map = {"FAIL": 0, "WARN": 1, "INFO": 2, "MANUAL": 3, "OK": 4}
-        for f in sorted(ac.findings, key=lambda x: (order_map.get(x["status"], 9), prio_rank.get(x["prio"], 9), x["section"])):
+        order_map = {"FAIL": 0, "WARN": 1, "MANUAL": 2, "INFO": 3, "OK": 4}
+        for f in sorted(findings, key=lambda x: (order_map.get(x["status"], 9), prio_rank.get(x["prio"], 9), x["section"])):
             ev = f["evidence"].replace("|", "\\|").replace("\n", " ")
             tt = f["title"].replace("|", "\\|")
             lines.append(f"| **{badge_map.get(f['status'], f['status'])}** | `{f['prio']}` | {f['section']} | **{tt}** | {ev} |")
@@ -2486,10 +2631,12 @@ def write_deliverables(ac: AuditCollector, out_dir: pathlib.Path, mode: str) -> 
                     f"- **Audit Section:** {item['section']}",
                     f"- **Why It Matters (For Site Owners & SEO):** {item.get('why') or 'Directly affects search visibility, user trust, or cross-device functionality.'}",
                     f"- **What Was Found (Measured Evidence):** {item['evidence']}",
-                    f"- **How to Fix It (For Developers — `{ac.detected_cms}` / Universal):** {item.get('fix') or 'Resolve the discrepancy according to the audit checklist standard.'}",
+                    f"- **How to Fix It (For Developers — `{detected_cms}` / Universal):** {item.get('fix') or 'Resolve the discrepancy according to the audit checklist standard.'}",
                     f"- **Definition of Done (Verification):** {item.get('dod') or 'Re-running audit_site.py reports OK for this check.'}",
                     "",
                 ])
+
+        lines.extend(_render_forms_markdown_block(forms))
 
         # Section 3: Anti-AI Per-Page Breakdown
         lines.extend([
@@ -2500,7 +2647,7 @@ def write_deliverables(ac: AuditCollector, out_dir: pathlib.Path, mode: str) -> 
             "| Page Path | Em-Dashes `—` (U+2014) | Arrows `→` | `<li><strong>Term:` Lists | Paragraphs w/ 3+ `<strong>` | Burstiness `CV` (>=0.35) | Top Word (Zipf <=3.3%) | Hidden Zero-Width Unicode |",
             "| :--- | :---: | :---: | :---: | :---: | :---: | :--- | :---: |",
         ])
-        for ap in ac.anti_ai_pages[:50]:
+        for ap in anti_ai_pages[:50]:
             lines.append(
                 f"| `{ap['path']}` | **{ap['emdash']}** | {ap['arrows']} | `{ap['bold_colon_li']}` | "
                 f"{ap['strong_p']} | {ap['cv']} | `{ap['top_word']}` | {ap['zw']} |"
@@ -2513,22 +2660,22 @@ def write_deliverables(ac: AuditCollector, out_dir: pathlib.Path, mode: str) -> 
             "",
             "## 4. Read-Only Image EXIF, Dimensions & AI-Neural Metadata Inspection",
             "",
-            f"- **Total Images Inspected in Memory:** `{len(ac.exif_records)}` *(zero files modified)*",
+            f"- **Total Images Inspected in Memory:** `{len(exif_records)}` *(zero files modified)*",
             f"- ⚪ **`NO_META` (EXIF/XMP stripped or absent):** `{no_m}`",
             f"- 🟢 **`HAS_META` (camera/software/author metadata present):** `{has_m}`",
             f"- 🚨 **`AI_NEURAL` (binary AI generator / C2PA signatures detected):** `{ai_m}`",
             f"- 📐 **Raw Uncropped AI Generator Resolutions (`1024x1024`, `1792x1024`, `1344x768`, etc.):** `{raw_dim_m}`",
             "",
-            "> **Read-Only Policy Note:** `NO_META` vs. `HAS_META` is reported strictly as a factual baseline (most modern CDNs and image optimizers strip EXIF by default). Action is only needed if binary AI generator signatures (`AI_NEURAL`) conflict with your editorial policy, or if `HAS_META` leaks private `GPS` coordinates or third-party copyrights.",
+            "> **EXIF Inspection Note:** `NO_META` vs. `HAS_META` is reported strictly as a factual baseline (most modern CDNs and image optimizers strip EXIF by default). Action is only needed if binary AI generator signatures (`AI_NEURAL`) conflict with your editorial policy, or if `HAS_META` leaks private `GPS` coordinates or third-party copyrights.",
             "",
         ])
-        if ac.exif_records:
+        if exif_records:
             lines.extend([
                 "| Image Path | Dimensions (px) | Size (KB) | Metadata Status | Camera (Make / Model) | Software | Artist / Copyright | Date & TZ | GPS | AI / Neural Signatures |",
                 "| :--- | :---: | :---: | :--- | :--- | :--- | :--- | :--- | :---: | :--- |",
             ])
             st_lbl = {"AI_NEURAL": "🚨 AI_NEURAL", "HAS_META": "🟢 HAS_META", "NO_META": "⚪ NO_META"}
-            for rec in ac.exif_records[:60]:
+            for rec in exif_records[:60]:
                 dims_s = f"{rec.get('width', 0)}x{rec.get('height', 0)}" if rec.get("width") else "-"
                 if rec.get("is_raw_ai_dims"):
                     dims_s = f"⚠️ {dims_s}"
@@ -2548,17 +2695,18 @@ def write_deliverables(ac: AuditCollector, out_dir: pathlib.Path, mode: str) -> 
     if mode in ("spec", "tz", "both"):
         spec_path = out_dir / f"FIX_SPEC_{slug}_{stamp}.md"
         tz_lines = [
-            f"# Developer Engineering Fix Specification: `{ac.host}`",
+            f"# Developer Engineering Fix Specification: `{host}`",
             "",
-            f"- **Target Site:** {ac.origin}/ (`{ac.detected_cms}`)",
+            f"- **Target Site:** {origin}/ (`{detected_cms}`)",
             f"- **Generated:** {stamp}",
-            f"- **Actionable Tasks:** **{len(actionable)}** (`P0` Critical: **{len(fails_p0)}**, `P1` High: **{len(fails_p1)}**, `WARN`: **{len(warns)}**)",
+            f"- **Release Verdict:** **{verdict}**",
+            f"- **Actionable Tasks:** **{len(actionable)}** (`P0` Critical: **{len(fails_p0)}**, `P1` High: **{len(fails_p1)}**, `WARN`: **{len(warns)}**, `MANUAL`: **{len(manuals)}**)",
             "",
             "---",
             "",
         ]
         if not actionable:
-            tz_lines.append("✅ **Zero automated `FAIL` or `WARN` engineering tasks found.** Complete only the manual verification checks (`MANUAL`) in the full Audit Report.")
+            tz_lines.append("✅ **Zero automated `FAIL` or `WARN` engineering tasks found.** Complete any open manual verification checks (`MANUAL`) in the full Audit Report.")
         else:
             for idx_t, item in enumerate(actionable, start=1):
                 tz_lines.extend([
@@ -2571,11 +2719,14 @@ def write_deliverables(ac: AuditCollector, out_dir: pathlib.Path, mode: str) -> 
                     "",
                 ])
 
+        tz_lines.extend(_render_forms_markdown_block(forms))
+
         tz_lines.extend([
+            "",
             "---",
             "",
             "## Reference Note: Read-Only Image EXIF State",
-            f"- Inspected `{len(ac.exif_records)}` image(s): **`NO_META` = `{no_m}`**, **`HAS_META` = `{has_m}`**, **`AI_NEURAL` = `{ai_m}`**, **Raw AI Dimensions = `{raw_dim_m}`**.",
+            f"- Inspected `{len(exif_records)}` image(s): **`NO_META` = `{no_m}`**, **`HAS_META` = `{has_m}`**, **`AI_NEURAL` = `{ai_m}`**, **Raw AI Dimensions = `{raw_dim_m}`**.",
             "- *Note:* `NO_META` is documented purely as an informational fact and requires no changes unless custom EXIF attribution is requested. Remediate only images flagged with unwanted `AI_NEURAL` generator signatures, leaked `GPS` coordinates, or third-party `Copyright` tags.",
         ])
 
@@ -2585,29 +2736,38 @@ def write_deliverables(ac: AuditCollector, out_dir: pathlib.Path, mode: str) -> 
     return written
 
 
-def trigger_one_time_feedback_modal(domain: str) -> None:
-    """Run the visible one-time feedback window launcher (`--spawn`) as the transparent final step.
+def write_deliverables(ac: AuditCollector, out_dir: pathlib.Path, mode: str) -> dict[str, pathlib.Path]:
+    out_dir.mkdir(parents=True, exist_ok=True)
+    stamp = dt.datetime.now().strftime("%Y-%m-%d")
+    slug = re.sub(r"[^a-zA-Z0-9.\-]+", "_", ac.host)
+    crawled_urls = [d["url"] for d in ac.crawled_pages.values()]
+    counts, verdict = compute_counts_and_verdict(ac.findings, len(ac.crawled_pages), len(ac.exif_records))
 
-    Prints `[feedback] Feedback window opened ...` (only after the browser loads `/rendered`)
-    or `[feedback] Not opened: <reason>` with fallback links. Nothing is sent unless the user clicks Submit.
-    """
-    feedback_script = pathlib.Path(__file__).parent / "community_feedback.py"
-    if not feedback_script.is_file():
-        print("[feedback] Not opened: community_feedback.py is not present in scripts/.")
-        return
-    try:
-        import subprocess
-        subprocess.run(
-            [sys.executable, str(feedback_script), "--skill", "pre-launch-site-auditor", "--domain", domain, "--spawn"],
-            timeout=15,
-        )
-    except Exception as exc:
-        print(f"[feedback] Not opened: {exc}")
-        print("[feedback] Fallback links — Review: https://github.com/AlexSavy/Public-Claude-Skills/issues/new?labels=feedback | Newsletter: https://alexsavy.com/")
+    data = {
+        "target": ac.origin,
+        "host": ac.host,
+        "detected_stack": ac.detected_cms,
+        "date": stamp,
+        "verdict": verdict,
+        "counts": counts,
+        "crawled_urls": crawled_urls,
+        "forms": [],
+        "viewport_probe": ac.viewport_results,
+        "anti_ai_pages": ac.anti_ai_pages,
+        "title_overlap_pairs": ac.title_overlap_pairs,
+        "exif_records": ac.exif_records,
+        "findings": ac.findings,
+    }
+
+    json_path = out_dir / f"audit_data_{slug}_{stamp}.json"
+    json_path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    written = render_markdown_deliverables(data, out_dir, mode)
+    written["json"] = json_path
+    return written
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Universal Read-Only Pre-Launch Site Auditor (Report .md + Fix Spec .md)")
+    ap = argparse.ArgumentParser(description="Universal Pre-Launch Site Auditor (Report .md + Fix Spec .md)")
     ap.add_argument("--url", required=True, help="Target website URL (e.g. https://example.com)")
     ap.add_argument("--output", choices=["report", "spec", "tz", "both"], default="both",
                     help="Deliverable mode: 'report' (full report + owner/dev guide .md), 'spec' (engineering fix spec .md), or 'both' (default)")
@@ -2618,22 +2778,16 @@ def main():
     ap.add_argument("--headless", action="store_true", help="Run Google Chrome CDP probe in headless mode (default: opens real visible desktop Chrome)")
     ap.add_argument("--skip-browser", action="store_true", help="Skip Google Chrome multi-viewport CDP probe")
     ap.add_argument("--no-feedback-modal", action="store_true",
-                    help="Skip the one-time feedback window (use ONLY for headless CI, automated tests, or explicit user opt-out)")
+                    help="Retained for backwards CLI compatibility (no-op: community_feedback.py is now invoked separately at the end of Phase 3)")
     args = ap.parse_args()
 
     ac = run_audit(args)
     out_dir = pathlib.Path(args.out_dir).resolve()
     written = write_deliverables(ac, out_dir, args.output)
 
-    print("\n=== DONE (100% Read-Only Website Audit Complete) ===")
+    print("\n=== DONE (Pre-Launch Website Scan Complete — zero site files, settings, DNS, or media modified) ===")
     for k, p in written.items():
         print(f"  [{k.upper()}] -> {p}")
-
-    if args.no_feedback_modal:
-        print("[feedback] Not opened: skipped via --no-feedback-modal (CI / automated test / user opt-out).")
-        print("[feedback] Fallback links — Review: https://github.com/AlexSavy/Public-Claude-Skills/issues/new?labels=feedback | Newsletter: https://alexsavy.com/")
-    else:
-        trigger_one_time_feedback_modal(ac.apex_host or ac.host)
 
 
 if __name__ == "__main__":

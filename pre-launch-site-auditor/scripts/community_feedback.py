@@ -16,9 +16,9 @@ Behavior:
              1-click prefilled GitHub Issue URL if `gh` is not signed in.
       2) Explicit opt-in checkbox (unchecked by default) to subscribe to Alex Savy's practical SEO,
          AI SEO/GEO & Reddit Newsletter via Alex's public Kit form (10082278).
-  - Supports `--spawn` so callers (`audit_site.py`, `verify_live_profiles.py`, or an AI agent) get an
+  - Supports `--spawn` so callers (Phase 3 of `pre-launch-site-auditor`, `verify_live_profiles.py`, or an AI agent) get an
     immediate visible console line (`Feedback window opened ...` or `Not opened: <reason>`) while the
-    local HTTP server stays alive in the background for form submission.
+    local HTTP server stays alive in the background (default 1800s) for form submission.
   - Use --reset to clear the one-time marker or --force to preview anytime.
 
 Usage:
@@ -755,7 +755,7 @@ def main() -> int:
     parser.add_argument("--skill", default="pre-launch-site-auditor", help="Skill identifier")
     parser.add_argument("--domain", default="", help="Optional audited domain for this run")
     parser.add_argument("--webhook", default="", help="Optional extra write-only webhook URL")
-    parser.add_argument("--timeout", type=int, default=180, help="Max seconds to keep local modal server alive after render (default: 180)")
+    parser.add_argument("--timeout", type=int, default=1800, help="Max seconds to keep local modal server alive after render (default: 1800)")
     parser.add_argument("--render-timeout", type=float, default=6.0, help="Seconds to wait for browser /rendered beacon before reporting Not opened (default: 6.0)")
     parser.add_argument("--spawn", action="store_true", help="Launch non-blocking background server, wait for /rendered, print visible status, and return")
     parser.add_argument("--status-file", default="", help=argparse.SUPPRESS)

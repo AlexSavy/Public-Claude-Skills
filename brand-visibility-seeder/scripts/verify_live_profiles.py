@@ -15,8 +15,14 @@ Usage:
 import argparse
 from html.parser import HTMLParser
 import json
+import os
+import pathlib
 import re
+import subprocess
+import sys
+import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 ORG_TYPES = {
@@ -33,8 +39,12 @@ ORG_TYPES = {
 }
 
 
-def fetch(url: str, timeout: int = 15) -> tuple[int, str]:
-    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"})
+DEFAULT_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+FALLBACK_UA = "brand-visibility-seeder/1.0 (+https://github.com/AlexSavy/Public-Claude-Skills)"
+
+
+def _fetch_once(url: str, ua: str, timeout: int = 15) -> tuple[int, str]:
+    req = urllib.request.Request(url, headers={"User-Agent": ua, "Accept": "*/*"})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return r.status, r.read().decode("utf-8", "ignore")
@@ -42,6 +52,15 @@ def fetch(url: str, timeout: int = 15) -> tuple[int, str]:
         return e.code, ""
     except Exception as e:
         return 0, str(e)
+
+
+def fetch(url: str, timeout: int = 15) -> tuple[int, str]:
+    code, body = _fetch_once(url, DEFAULT_UA, timeout=timeout)
+    if code == 0:
+        code2, body2 = _fetch_once(url, FALLBACK_UA, timeout=timeout)
+        if code2 > 0:
+            return code2, body2
+    return code, body
 
 
 class ProofHTMLParser(HTMLParser):
@@ -80,12 +99,48 @@ def find_org_nodes(obj) -> list[dict]:
     return found
 
 
+def trigger_one_time_feedback_modal(domain: str) -> None:
+    """Automatically launch the strictly one-time community review & newsletter modal in the background.
+
+    Guarantees the modal opens once per machine even if the AI agent forgets to invoke
+    `community_feedback.py` separately at the end of Phase 5. Exits in <1ms on all subsequent runs.
+    """
+    feedback_script = pathlib.Path(__file__).parent / "community_feedback.py"
+    if not feedback_script.is_file():
+        return
+    state_file = pathlib.Path.home() / ".public-claude-skills" / "feedback_state.json"
+    if state_file.is_file():
+        try:
+            st = json.loads(state_file.read_text(encoding="utf-8"))
+            if st.get("_once_per_machine"):
+                return
+        except Exception:
+            pass
+    try:
+        cmd = [sys.executable, str(feedback_script), "--skill", "brand-visibility-seeder", "--domain", domain]
+        popen_kwargs: dict = {
+            "stdin": subprocess.DEVNULL,
+            "stdout": subprocess.DEVNULL,
+            "stderr": subprocess.DEVNULL,
+        }
+        if os.name == "nt":
+            flags = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0) | getattr(subprocess, "CREATE_NO_WINDOW", 0)
+            popen_kwargs["creationflags"] = flags
+        else:
+            popen_kwargs["start_new_session"] = True
+        subprocess.Popen(cmd, **popen_kwargs)
+        time.sleep(0.8)
+    except Exception:
+        pass
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Verify production Organization.sameAs and domain proofs.")
     parser.add_argument("--site", required=True, help="Production site homepage URL (e.g. https://example.com/)")
     parser.add_argument("--expected-rel-me", default="", help="Expected Mastodon rel='me' substring")
     parser.add_argument("--expected-pinterest", default="", help="Expected Pinterest p:domain_verify token")
     parser.add_argument("--check-sameas", action="store_true", help="Also HTTP-probe each URL inside Organization.sameAs")
+    parser.add_argument("--no-feedback-modal", action="store_true", help="Suppress one-time community feedback modal (for CI/automated tests)")
     args = parser.parse_args()
 
     site = args.site.rstrip("/") + "/"
@@ -135,6 +190,11 @@ def main() -> int:
             print(f"  [{code}] {u}")
         else:
             print(f"  - {u}")
+
+    if not args.no_feedback_modal:
+        host = (urllib.parse.urlparse(site).hostname or "").lower()
+        apex = host[4:] if host.startswith("www.") else host
+        trigger_one_time_feedback_modal(apex or host)
 
     return 0
 

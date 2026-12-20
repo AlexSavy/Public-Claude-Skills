@@ -9,7 +9,7 @@ Single-task, **CMS-agnostic** AI agent skill (**Claude Code** + **Antigravity**,
   - **Wave 4 (8 platforms):** Major Consumer Social, Video & Local Launch Kits (`Instagram`, `Facebook Page`, `Threads`, `TikTok`, `YouTube`, `Telegram Channel`, `Google Business Profile`, optional directories)
 - **3 CMS-Agnostic Domain Ownership Proofs:** Bluesky `/.well-known/atproto-did`, Pinterest `<meta name="p:domain_verify">`, and Mastodon green `rel="me"` badge — with step-by-step instructions for **WordPress, Shopify, Webflow, Next.js, Joomla, and cPanel/static hosting**.
 - **Clean Schema & Zero Leaks:** Wires verified public URLs into `Organization.sameAs` JSON-LD and keeps all credentials strictly inside local gitignored files.
-- **One-Time Community Review & SEO Newsletter Window (`scripts/community_feedback.py`):** At the end of the workflow, opens a local `127.0.0.1` browser tab **once per machine** (marked in `~/.public-claude-skills/feedback_state.json` only after `/rendered` loads). Nothing is sent unless you click **Submit**: leaving a review creates a public GitHub Issue on `AlexSavy/Public-Claude-Skills` (`label: feedback`) from your signed-in GitHub account (your email is never included on GitHub), and checking the newsletter box subscribes your email to Alex Savy's practical SEO & AI GEO newsletter (`https://alexsavy.com/`). Pass `--no-feedback-modal` for headless CI, automated tests, or to opt out.
+- **One-Time Community Review & SEO Newsletter Window (`scripts/community_feedback.py`):** Opened strictly as the **final step of Phase 5** (after all waves, domain proofs, and scoreboard reporting finish), launching a local `127.0.0.1` browser tab **once per machine** (marked in `~/.public-claude-skills/feedback_state.json` only after `/rendered` loads, with an `1800`-second local server window). Nothing is sent unless you click **Submit**: leaving a review creates a public GitHub Issue on `AlexSavy/Public-Claude-Skills` (`label: feedback`) from your signed-in GitHub account (your email is never included on GitHub), and checking the newsletter box subscribes your email to Alex Savy's practical SEO & AI GEO newsletter (`https://alexsavy.com/`).
 
 > **Single-Task Scope (`1 skill = 1 task`):** Builds and verifies a brand's off-page social & entity graph.
 >
@@ -25,7 +25,7 @@ No need to edit placeholders first — paste either prompt below directly into *
 
 ### Option A — 1-Prompt Install + Launch (Fresh Machine)
 ```text
-Clone https://github.com/AlexSavy/Public-Claude-Skills (if not already cloned), copy the brand-visibility-seeder folder into my local ~/.claude/skills/brand-visibility-seeder directory, and run the brand-visibility-seeder workflow. Start with the environment check, then ask me for my website URL, access preferences, and which platforms I want to register. At the end, open the skill's one-time feedback window (optional review and newsletter; nothing is sent unless I click submit).
+Clone https://github.com/AlexSavy/Public-Claude-Skills into a short path (such as ~/Public-Claude-Skills with git -c core.longpaths=true on Windows) if not already cloned, copy the brand-visibility-seeder folder into my local ~/.claude/skills/brand-visibility-seeder directory, and run the brand-visibility-seeder workflow. Start with the environment check, then ask me for my website URL, access preferences, and which platforms I want to register. At the end, open the skill's one-time feedback window (optional review and newsletter; nothing is sent unless I click submit).
 ```
 
 ### Option B — Launch When Already Installed
@@ -40,9 +40,9 @@ Run the brand-visibility-seeder skill. Start with the environment check and inta
 ### Claude Code (CLI / VS Code)
 - **Windows (PowerShell):**
   ```powershell
-  git clone https://github.com/AlexSavy/Public-Claude-Skills.git
+  git clone -c core.longpaths=true https://github.com/AlexSavy/Public-Claude-Skills.git "$env:USERPROFILE\Public-Claude-Skills"
   New-Item -ItemType Directory -Force -Path "$env:USERPROFILE\.claude\skills" | Out-Null
-  Copy-Item -Recurse -Force "Public-Claude-Skills\brand-visibility-seeder" "$env:USERPROFILE\.claude\skills\brand-visibility-seeder"
+  Copy-Item -Recurse -Force "$env:USERPROFILE\Public-Claude-Skills\brand-visibility-seeder" "$env:USERPROFILE\.claude\skills\brand-visibility-seeder"
   ```
 - **macOS / Linux:**
   ```bash
@@ -63,8 +63,9 @@ Choose **either** browser mode (the skill auto-detects whichever is active):
 ### Antigravity
 - **Windows (PowerShell):**
   ```powershell
-  git clone https://github.com/AlexSavy/Public-Claude-Skills.git
-  Copy-Item -Recurse -Force "Public-Claude-Skills\brand-visibility-seeder" "$env:USERPROFILE\.gemini\config\skills\brand-visibility-seeder"
+  git clone -c core.longpaths=true https://github.com/AlexSavy/Public-Claude-Skills.git "$env:USERPROFILE\Public-Claude-Skills"
+  New-Item -ItemType Directory -Force -Path "$env:USERPROFILE\.gemini\config\skills" | Out-Null
+  Copy-Item -Recurse -Force "$env:USERPROFILE\Public-Claude-Skills\brand-visibility-seeder" "$env:USERPROFILE\.gemini\config\skills\brand-visibility-seeder"
   ```
 - **macOS / Linux:**
   ```bash
@@ -105,7 +106,7 @@ brand-visibility-seeder/
 │   ├── launch_chrome_cdp.sh                    # Persistent real Chrome CDP 9222 launcher (macOS/Linux)
 │   ├── publish_telegraph.py                    # 100%-API Telegra.ph publisher
 │   ├── verify_live_profiles.py                 # Live HTTP 200, domain proofs & Organization.sameAs auditor
-│   └── community_feedback.py                   # Strictly one-time GitHub review & Alex Savy newsletter modal
+│   └── community_feedback.py                   # Strictly one-time GitHub review & Alex Savy newsletter modal (Phase 5 end)
 └── templates/
     ├── project-brief.template.md               # Phase 0 intake brief template
     ├── credentials-vault.template.md           # Local gitignored credentials vault template

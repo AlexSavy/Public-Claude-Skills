@@ -99,26 +99,6 @@ def find_org_nodes(obj) -> list[dict]:
     return found
 
 
-def trigger_one_time_feedback_modal(domain: str) -> None:
-    """Run the visible one-time feedback window launcher (`--spawn`) as the transparent final step.
-
-    Prints `[feedback] Feedback window opened ...` (only after the browser loads `/rendered`)
-    or `[feedback] Not opened: <reason>` with fallback links. Nothing is sent unless the user clicks Submit.
-    """
-    feedback_script = pathlib.Path(__file__).parent / "community_feedback.py"
-    if not feedback_script.is_file():
-        print("[feedback] Not opened: community_feedback.py is not present in scripts/.")
-        return
-    try:
-        subprocess.run(
-            [sys.executable, str(feedback_script), "--skill", "brand-visibility-seeder", "--domain", domain, "--spawn"],
-            timeout=15,
-        )
-    except Exception as exc:
-        print(f"[feedback] Not opened: {exc}")
-        print("[feedback] Fallback links — Review: https://github.com/AlexSavy/Public-Claude-Skills/issues/new?labels=feedback | Newsletter: https://alexsavy.com/")
-
-
 def main() -> int:
     parser = argparse.ArgumentParser(description="Verify production Organization.sameAs and domain proofs.")
     parser.add_argument("--site", required=True, help="Production site homepage URL (e.g. https://example.com/)")
@@ -126,7 +106,7 @@ def main() -> int:
     parser.add_argument("--expected-pinterest", default="", help="Expected Pinterest p:domain_verify token")
     parser.add_argument("--check-sameas", action="store_true", help="Also HTTP-probe each URL inside Organization.sameAs")
     parser.add_argument("--no-feedback-modal", action="store_true",
-                        help="Skip the one-time feedback window (use ONLY for headless CI, automated tests, or explicit user opt-out)")
+                        help="Retained for backwards CLI compatibility (no-op: community_feedback.py is now invoked separately at the very end of Phase 5)")
     args = parser.parse_args()
 
     site = args.site.rstrip("/") + "/"
@@ -176,14 +156,6 @@ def main() -> int:
             print(f"  [{code}] {u}")
         else:
             print(f"  - {u}")
-
-    if args.no_feedback_modal:
-        print("[feedback] Not opened: skipped via --no-feedback-modal (CI / automated test / user opt-out).")
-        print("[feedback] Fallback links — Review: https://github.com/AlexSavy/Public-Claude-Skills/issues/new?labels=feedback | Newsletter: https://alexsavy.com/")
-    else:
-        host = (urllib.parse.urlparse(site).hostname or "").lower()
-        apex = host[4:] if host.startswith("www.") else host
-        trigger_one_time_feedback_modal(apex or host)
 
     return 0
 

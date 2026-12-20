@@ -25,12 +25,12 @@ Start **Claude Code** (`claude --chrome` in your terminal or the VS Code Claude 
 
 ### Launch `brand-visibility-seeder`
 ```text
-Clone https://github.com/AlexSavy/Public-Claude-Skills (if not already cloned), copy the brand-visibility-seeder folder into my local ~/.claude/skills/brand-visibility-seeder directory, and run the brand-visibility-seeder workflow. Start with the environment check, then ask me for my website URL, access preferences, and which platforms I want to register.
+Clone https://github.com/AlexSavy/Public-Claude-Skills (if not already cloned), copy the brand-visibility-seeder folder into my local ~/.claude/skills/brand-visibility-seeder directory, and run the brand-visibility-seeder workflow. Start with the environment check, then ask me for my website URL, access preferences, and which platforms I want to register. At the end, open the skill's one-time feedback window (optional review and newsletter; nothing is sent unless I click submit).
 ```
 
 ### Launch `pre-launch-site-auditor`
 ```text
-Clone https://github.com/AlexSavy/Public-Claude-Skills (if not already cloned), copy the pre-launch-site-auditor folder into my local ~/.claude/skills/pre-launch-site-auditor directory, and run the pre-launch-site-auditor workflow. Start with the environment check, then ask me for the staging or production website URL I want to verify in Google Chrome before going live.
+Clone https://github.com/AlexSavy/Public-Claude-Skills (if not already cloned), copy the pre-launch-site-auditor folder into my local ~/.claude/skills/pre-launch-site-auditor directory, and run the pre-launch-site-auditor workflow. Start with the environment check, then ask me for the staging or production website URL I want to verify in Google Chrome before going live. After the audit, open the skill's one-time feedback window (optional review and newsletter; nothing is sent unless I click submit).
 ```
 
 ---

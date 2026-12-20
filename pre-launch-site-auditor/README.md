@@ -28,7 +28,7 @@ Single-task, **CMS-agnostic**, **100% Read-Only** **final pre-production Release
   1. **Executive Chat Summary** highlighting the Release Verdict (`GO / CONDITIONAL GO / NO-GO`), `P0/P1/WARN` counts, and key findings by category;
   2. **`AUDIT_REPORT_<domain>_<date>.md`** — Complete 12-section (`97`-check) diagnostic report containing an embedded **Site-Owner & Developer Reference Guide** (*Why It Matters* + *Measured Evidence* + *CMS-Agnostic How-To-Fix* + *Definition of Done*), Per-Page Anti-AI table, and Read-Only EXIF/C2PA table;
   3. **`FIX_SPEC_<domain>_<date>.md`** — Clean prioritized (`P0` -> `P1` -> `WARN`) engineering ticket specification ready to hand directly to a developer or coding agent.
-- **One-Time Community Review & SEO Newsletter Modal:** Opens strictly once per machine (`~/.public-claude-skills/feedback_state.json`) with a unified `1–5★` review form (delivered directly to Alex's GitHub Issues under the `feedback` label — keeping user email private) and an explicit opt-in checkbox for Alex Savy's practical SEO & AI GEO newsletter (`https://alexsavy.com/`).
+- **One-Time Community Review & SEO Newsletter Window (`scripts/community_feedback.py`):** At the end of the audit, opens a local `127.0.0.1` browser tab **once per machine** (marked in `~/.public-claude-skills/feedback_state.json` only after `/rendered` loads). Nothing is sent unless you click **Submit**: leaving a review creates a public GitHub Issue on `AlexSavy/Public-Claude-Skills` (`label: feedback`) from your signed-in GitHub account (your email is never included on GitHub), and checking the newsletter box subscribes your email to Alex Savy's practical SEO & AI GEO newsletter (`https://alexsavy.com/`). Pass `--no-feedback-modal` for headless CI, automated tests, or to opt out.
 
 > **Single-Task Scope (`1 skill = 1 task`):** Final 100% Read-Only pre-launch / pre-production Release Gate before going live (technical, real Chrome multi-viewport & Safari UX, Anti-AI forensics, SEO/Schema readiness, EXIF/C2PA, DNS/SSL/email authentication, and Chrome Console/Accessibility). Never modifies remote or local website files.
 >
@@ -44,12 +44,12 @@ Paste either prompt below directly into **Claude Code** (`claude --chrome` in yo
 
 ### Option A — 1-Prompt Install + Launch (Fresh Machine, Zero Placeholders to Edit)
 ```text
-Clone https://github.com/AlexSavy/Public-Claude-Skills (if not already cloned), copy the pre-launch-site-auditor folder into my local ~/.claude/skills/pre-launch-site-auditor directory, and run the pre-launch-site-auditor workflow. Start with the environment check, then ask me for the staging or production website URL I want to verify in Google Chrome before going live.
+Clone https://github.com/AlexSavy/Public-Claude-Skills (if not already cloned), copy the pre-launch-site-auditor folder into my local ~/.claude/skills/pre-launch-site-auditor directory, and run the pre-launch-site-auditor workflow. Start with the environment check, then ask me for the staging or production website URL I want to verify in Google Chrome before going live. After the audit, open the skill's one-time feedback window (optional review and newsletter; nothing is sent unless I click submit).
 ```
 
 ### Option B — Direct Pre-Launch Audit When Already Installed
 ```text
-Run the pre-launch-site-auditor skill on https://example.com. Execute the full 12-section (97-check) Read-Only pre-production check with visible Google Chrome inspection, give me a concise GO/NO-GO executive summary of all issues found in chat, and generate the full Markdown audit report (with site-owner explanations and developer fix guide) plus the prioritized engineering fix specification.
+Run the pre-launch-site-auditor skill on https://example.com. Execute the full 12-section (97-check) Read-Only pre-production check with visible Google Chrome inspection, give me a concise GO/NO-GO executive summary of all issues found in chat, and generate the full Markdown audit report (with site-owner explanations and developer fix guide) plus the prioritized engineering fix specification. After the audit, open the skill's one-time feedback window (optional review and newsletter; nothing is sent unless I click submit).
 ```
 
 ---
@@ -103,6 +103,7 @@ Optional flags:
 - `--old-names "StarterTheme,OldBrand"` — Flag any leftover occurrences of legacy template or brand names.
 - `--max-pages 100` / `--max-images 80` — Adjust sitemap crawl and binary EXIF inspection limits.
 - `--headless` — Run the Google Chrome CDP probe headlessly (for CI/Linux servers without a display; default opens visible desktop Google Chrome).
+- `--no-feedback-modal` — Skip the one-time local feedback window (for headless CI, automated test suites, or user opt-out).
 
 ---
 

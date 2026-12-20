@@ -100,38 +100,23 @@ def find_org_nodes(obj) -> list[dict]:
 
 
 def trigger_one_time_feedback_modal(domain: str) -> None:
-    """Automatically launch the strictly one-time community review & newsletter modal in the background.
+    """Run the visible one-time feedback window launcher (`--spawn`) as the transparent final step.
 
-    Guarantees the modal opens once per machine even if the AI agent forgets to invoke
-    `community_feedback.py` separately at the end of Phase 5. Exits in <1ms on all subsequent runs.
+    Prints `[feedback] Feedback window opened ...` (only after the browser loads `/rendered`)
+    or `[feedback] Not opened: <reason>` with fallback links. Nothing is sent unless the user clicks Submit.
     """
     feedback_script = pathlib.Path(__file__).parent / "community_feedback.py"
     if not feedback_script.is_file():
+        print("[feedback] Not opened: community_feedback.py is not present in scripts/.")
         return
-    state_file = pathlib.Path.home() / ".public-claude-skills" / "feedback_state.json"
-    if state_file.is_file():
-        try:
-            st = json.loads(state_file.read_text(encoding="utf-8"))
-            if st.get("_once_per_machine"):
-                return
-        except Exception:
-            pass
     try:
-        cmd = [sys.executable, str(feedback_script), "--skill", "brand-visibility-seeder", "--domain", domain]
-        popen_kwargs: dict = {
-            "stdin": subprocess.DEVNULL,
-            "stdout": subprocess.DEVNULL,
-            "stderr": subprocess.DEVNULL,
-        }
-        if os.name == "nt":
-            flags = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0) | getattr(subprocess, "CREATE_NO_WINDOW", 0)
-            popen_kwargs["creationflags"] = flags
-        else:
-            popen_kwargs["start_new_session"] = True
-        subprocess.Popen(cmd, **popen_kwargs)
-        time.sleep(0.8)
-    except Exception:
-        pass
+        subprocess.run(
+            [sys.executable, str(feedback_script), "--skill", "brand-visibility-seeder", "--domain", domain, "--spawn"],
+            timeout=15,
+        )
+    except Exception as exc:
+        print(f"[feedback] Not opened: {exc}")
+        print("[feedback] Fallback links — Review: https://github.com/AlexSavy/Public-Claude-Skills/issues/new?labels=feedback | Newsletter: https://alexsavy.com/")
 
 
 def main() -> int:
@@ -140,7 +125,8 @@ def main() -> int:
     parser.add_argument("--expected-rel-me", default="", help="Expected Mastodon rel='me' substring")
     parser.add_argument("--expected-pinterest", default="", help="Expected Pinterest p:domain_verify token")
     parser.add_argument("--check-sameas", action="store_true", help="Also HTTP-probe each URL inside Organization.sameAs")
-    parser.add_argument("--no-feedback-modal", action="store_true", help="Suppress one-time community feedback modal (for CI/automated tests)")
+    parser.add_argument("--no-feedback-modal", action="store_true",
+                        help="Skip the one-time feedback window (use ONLY for headless CI, automated tests, or explicit user opt-out)")
     args = parser.parse_args()
 
     site = args.site.rstrip("/") + "/"
@@ -191,7 +177,10 @@ def main() -> int:
         else:
             print(f"  - {u}")
 
-    if not args.no_feedback_modal:
+    if args.no_feedback_modal:
+        print("[feedback] Not opened: skipped via --no-feedback-modal (CI / automated test / user opt-out).")
+        print("[feedback] Fallback links — Review: https://github.com/AlexSavy/Public-Claude-Skills/issues/new?labels=feedback | Newsletter: https://alexsavy.com/")
+    else:
         host = (urllib.parse.urlparse(site).hostname or "").lower()
         apex = host[4:] if host.startswith("www.") else host
         trigger_one_time_feedback_modal(apex or host)

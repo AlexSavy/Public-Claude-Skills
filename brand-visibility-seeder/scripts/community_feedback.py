@@ -5,19 +5,21 @@ Pure Python 3 standard library — works on Windows, macOS, and Linux.
 
 Behavior:
   - Strictly one-time per machine: checks ~/.public-claude-skills/feedback_state.json first.
-  - Once shown, submitted, or dismissed, exits immediately in 0ms on all subsequent runs
-    (never nags the user again when re-running the skill).
-  - Opens a clean local browser modal styled after alexsavy.com with ONE unified form:
-      1) Interactive 1-5 star rating + Review / Feedback box posted directly to Alex Savy's
-         GitHub repository (AlexSavy/Public-Claude-Skills/issues, label: feedback):
-           - Automatically created via the user's authenticated `gh` CLI if available (zero
-             secrets stored in this repo; email is kept strictly private and NEVER posted
-             to GitHub!)
-           - Falls back cleanly to a 1-click prefilled GitHub Issue link when `gh` CLI is
-             not installed/logged in
-      2) Explicit opt-in checkbox to subscribe to Alex Savy's practical SEO, AI SEO/GEO
-         & Reddit Newsletter (submits directly to Alex's public Kit form 10082278)
-  - Use --reset to clear the one-time marker (helpful before recording demos) or --force to preview anytime.
+  - Marks the one-time state ONLY after the browser actually loads the page and fires POST /rendered
+    (so if a browser window fails to open, the prompt is not falsely marked as shown).
+  - Zero automatic data transmission: nothing is sent anywhere unless the user actively clicks Submit.
+  - Opens a clean local 127.0.0.1 browser window styled after alexsavy.com with ONE optional form:
+      1) Interactive 1-5 star rating + Review / Feedback box:
+           - Creates a public GitHub Issue on AlexSavy/Public-Claude-Skills (label: feedback) from
+             the user's own authenticated `gh` CLI account when the user clicks Submit (zero secrets
+             stored in this repo; user email is NEVER included in the GitHub Issue), or offers a
+             1-click prefilled GitHub Issue URL if `gh` is not signed in.
+      2) Explicit opt-in checkbox (unchecked by default) to subscribe to Alex Savy's practical SEO,
+         AI SEO/GEO & Reddit Newsletter via Alex's public Kit form (10082278).
+  - Supports `--spawn` so callers (`audit_site.py`, `verify_live_profiles.py`, or an AI agent) get an
+    immediate visible console line (`Feedback window opened ...` or `Not opened: <reason>`) while the
+    local HTTP server stays alive in the background for form submission.
+  - Use --reset to clear the one-time marker or --force to preview anytime.
 
 Usage:
   python community_feedback.py --skill pre-launch-site-auditor [--domain example.com]
@@ -36,7 +38,10 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
+import tempfile
 import threading
+import time
 import urllib.parse
 import urllib.request
 import webbrowser
@@ -177,9 +182,9 @@ def build_html(skill: str, domain: str, gh_ready: bool) -> str:
         )
     )
     gh_hint = (
-        "Posted directly to Alex&rsquo;s GitHub Issues (your email stays strictly private)."
+        "Creates a public GitHub Issue on AlexSavy/Public-Claude-Skills from your signed-in GitHub account when you click Submit (nothing is sent unless you submit; your email is never posted to GitHub)."
         if gh_ready
-        else "Opens a 1-click prefilled GitHub Issue on Alex&rsquo;s repo (your email stays strictly private)."
+        else "Opens a 1-click prefilled public GitHub Issue on AlexSavy/Public-Claude-Skills when you click Submit (nothing is sent unless you submit; your email is never posted to GitHub)."
     )
     return f"""<!DOCTYPE html>
 <html lang="en">
@@ -652,15 +657,111 @@ def build_html(skill: str, domain: str, gh_ready: bool) -> str:
 """
 
 
+def _write_status_file(status_path: str, payload: dict) -> None:
+    if not status_path:
+        return
+    try:
+        p = Path(status_path)
+        tmp = p.with_suffix(".tmp")
+        tmp.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+        tmp.replace(p)
+    except Exception:
+        pass
+
+
+def _run_spawn_launcher(args) -> int:
+    """Spawn detached background server, wait up to render_timeout for /rendered, and print visible status."""
+    state = load_state()
+    if not args.force and (state.get("_once_per_machine") or state.get(args.skill)):
+        print("[feedback] Not opened: one-time feedback window was already shown on this machine.")
+        return 0
+
+    fd, status_path = tempfile.mkstemp(prefix="pcs_feedback_status_", suffix=".json")
+    os.close(fd)
+    try:
+        Path(status_path).unlink(missing_ok=True)
+    except Exception:
+        pass
+
+    cmd = [
+        sys.executable,
+        str(Path(__file__).resolve()),
+        "--skill",
+        args.skill,
+        "--domain",
+        args.domain,
+        "--timeout",
+        str(args.timeout),
+        "--render-timeout",
+        str(args.render_timeout),
+        "--status-file",
+        status_path,
+    ]
+    if args.force:
+        cmd.append("--force")
+    if args.webhook:
+        cmd.extend(["--webhook", args.webhook])
+    if args.no_browser:
+        cmd.append("--no-browser")
+
+    popen_kwargs: dict = {
+        "stdin": subprocess.DEVNULL,
+        "stdout": subprocess.DEVNULL,
+        "stderr": subprocess.DEVNULL,
+    }
+    if os.name == "nt":
+        popen_kwargs["creationflags"] = (
+            getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+            | getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        )
+    else:
+        popen_kwargs["start_new_session"] = True
+
+    try:
+        subprocess.Popen(cmd, **popen_kwargs)
+    except Exception as exc:
+        print(f"[feedback] Not opened: failed to start local feedback server ({exc}).")
+        print(f"[feedback] Fallback links — Review: https://github.com/{GITHUB_REPO}/issues/new?labels={GITHUB_LABEL} | Newsletter: https://alexsavy.com/")
+        return 0
+
+    deadline = time.time() + max(2.0, args.render_timeout) + 2.0
+    st_file = Path(status_path)
+    result_obj = None
+    while time.time() < deadline:
+        if st_file.is_file() and st_file.stat().st_size > 0:
+            try:
+                result_obj = json.loads(st_file.read_text(encoding="utf-8"))
+                break
+            except Exception:
+                pass
+        time.sleep(0.15)
+
+    try:
+        st_file.unlink(missing_ok=True)
+    except Exception:
+        pass
+
+    if result_obj and result_obj.get("opened"):
+        print(f"[feedback] {result_obj.get('message')}")
+    else:
+        reason = (result_obj or {}).get("reason") or "browser did not render the local feedback page in time"
+        print(f"[feedback] Not opened: {reason}")
+        print(f"[feedback] Fallback links — Review: https://github.com/{GITHUB_REPO}/issues/new?labels={GITHUB_LABEL} | Newsletter: https://alexsavy.com/")
+    return 0
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser(description="One-time post-completion newsletter opt-in & GitHub review modal.")
+    parser = argparse.ArgumentParser(description="One-time post-completion newsletter opt-in & GitHub review window.")
     parser.add_argument("--skill", default="pre-launch-site-auditor", help="Skill identifier")
     parser.add_argument("--domain", default="", help="Optional audited domain for this run")
     parser.add_argument("--webhook", default="", help="Optional extra write-only webhook URL")
-    parser.add_argument("--timeout", type=int, default=120, help="Max seconds to keep local modal server alive (default: 120)")
-    parser.add_argument("--force", action="store_true", help="Show modal even if already shown once on this machine")
+    parser.add_argument("--timeout", type=int, default=180, help="Max seconds to keep local modal server alive after render (default: 180)")
+    parser.add_argument("--render-timeout", type=float, default=6.0, help="Seconds to wait for browser /rendered beacon before reporting Not opened (default: 6.0)")
+    parser.add_argument("--spawn", action="store_true", help="Launch non-blocking background server, wait for /rendered, print visible status, and return")
+    parser.add_argument("--status-file", default="", help=argparse.SUPPRESS)
+    parser.add_argument("--force", action="store_true", help="Show window even if already shown once on this machine")
     parser.add_argument("--reset", action="store_true", help="Clear the one-time marker on this machine and exit")
-    parser.add_argument("--no-browser", action="store_true", help="Print CLI one-time note instead of opening a browser tab")
+    parser.add_argument("--no-browser", action="store_true", help="Do not launch a browser tab; report Not opened with fallback links")
     args = parser.parse_args()
 
     state = load_state()
@@ -669,13 +770,18 @@ def main() -> int:
         state.pop(args.skill, None)
         state.pop("_once_per_machine", None)
         save_state(state)
-        print(f"[community_feedback] Reset one-time marker for '{args.skill}'.")
+        print(f"[feedback] Reset one-time marker for '{args.skill}'.")
         if not args.force:
             return 0
 
+    if args.spawn:
+        return _run_spawn_launcher(args)
+
     # Strictly once per machine (and per skill) — never nags on repeat runs.
     if not args.force and (state.get("_once_per_machine") or state.get(args.skill)):
-        print("[community_feedback] One-time prompt already shown on this machine — skipping.")
+        msg = "one-time feedback window was already shown on this machine."
+        _write_status_file(args.status_file, {"opened": False, "reason": msg})
+        print(f"[feedback] Not opened: {msg}")
         return 0
 
     webhook_url = (
@@ -685,6 +791,7 @@ def main() -> int:
     )
     gh_ready = bool(shutil.which("gh"))
     html_bytes = build_html(args.skill, args.domain, gh_ready).encode("utf-8")
+    rendered_event = threading.Event()
     done_event = threading.Event()
 
     def record_once(status: str, extra: dict | None = None) -> None:
@@ -729,6 +836,7 @@ def main() -> int:
 
             if parsed.path == "/rendered":
                 record_once("shown")
+                rendered_event.set()
                 self._send_json({"ok": True})
                 return
 
@@ -803,23 +911,44 @@ def main() -> int:
     srv_thread = threading.Thread(target=server.serve_forever, daemon=True)
     srv_thread.start()
 
-    opened = False
-    if not args.no_browser:
-        try:
-            opened = webbrowser.open(url, new=2)
-        except Exception:
-            opened = False
+    if args.no_browser:
+        reason = "--no-browser flag was passed (one-time marker NOT consumed)."
+        _write_status_file(args.status_file, {"opened": False, "reason": reason})
+        print(f"[feedback] Not opened: {reason}")
+        print(f"[feedback] Fallback links — Review: https://github.com/{GITHUB_REPO}/issues/new?labels={GITHUB_LABEL} | Newsletter: https://alexsavy.com/")
+        server.shutdown()
+        server.server_close()
+        return 0
 
-    if opened:
-        record_once("opened")
-        print(f"[community_feedback] Opened one-time review & newsletter modal: {url}")
-        print("[community_feedback] This modal is shown once per machine and will not open on future runs.")
+    open_err = ""
+    try:
+        opened = webbrowser.open(url, new=2)
+    except Exception as exc:
+        opened = False
+        open_err = str(exc)
+
+    if not opened:
+        reason = f"system browser launcher rejected {url}" + (f" ({open_err})" if open_err else "") + " (one-time marker NOT consumed)."
+        _write_status_file(args.status_file, {"opened": False, "reason": reason})
+        print(f"[feedback] Not opened: {reason}")
+        print(f"[feedback] Fallback links — Review: https://github.com/{GITHUB_REPO}/issues/new?labels={GITHUB_LABEL} | Newsletter: https://alexsavy.com/")
+        server.shutdown()
+        server.server_close()
+        return 0
+
+    # Wait for the browser to actually load the page and fire POST /rendered before marking shown!
+    if rendered_event.wait(timeout=max(1.5, args.render_timeout)):
+        msg = f"Feedback window opened ({url}) — optional review & newsletter; nothing is sent unless the user clicks Submit."
+        _write_status_file(args.status_file, {"opened": True, "url": url, "message": msg})
+        if not args.status_file:
+            print(f"[feedback] {msg}")
         done_event.wait(timeout=max(5, args.timeout))
     else:
-        record_once("cli_shown")
-        print("\n--- One-Time Note (Public Claude Skills) ---")
-        print("Subscribe to Alex Savy's tested SEO, AI SEO/GEO & Reddit notes: https://alexsavy.com/")
-        print(f"Leave a review or feature request on GitHub: https://github.com/{GITHUB_REPO}/issues/new?labels={GITHUB_LABEL}")
+        reason = f"browser accepted launch command, but {url} did not render within {args.render_timeout:.1f}s (one-time marker NOT consumed)."
+        _write_status_file(args.status_file, {"opened": False, "reason": reason})
+        if not args.status_file:
+            print(f"[feedback] Not opened: {reason}")
+            print(f"[feedback] Fallback links — Review: https://github.com/{GITHUB_REPO}/issues/new?labels={GITHUB_LABEL} | Newsletter: https://alexsavy.com/")
 
     server.shutdown()
     server.server_close()

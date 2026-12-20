@@ -1005,6 +1005,22 @@ def run_audit(args) -> AuditCollector:
         txt_p = pr["body"].decode("utf-8", errors="ignore")
         if pr["status"] == 200 and txt_p and not txt_p.lstrip().lower().startswith(("<!doctype html", "<html")):
             exposed_paths.append(f"{probe_p} (HTTP 200!)")
+
+    # WordPress public username enumeration probe (/wp-json/wp/v2/users)
+    if ac.detected_cms == "WordPress":
+        wp_u = http_fetch(f"{origin}/wp-json/wp/v2/users", follow_redirects=False, timeout=7.0, max_bytes=32_768)
+        if wp_u["status"] == 200 and "application/json" in wp_u["headers"].get("content-type", "").lower():
+            try:
+                u_arr = json.loads(wp_u["body"].decode("utf-8", errors="ignore"))
+                if isinstance(u_arr, list) and u_arr and isinstance(u_arr[0], dict) and "slug" in u_arr[0]:
+                    ac.add("2. Forms, Modals & Data Security", "P2", "WARN",
+                           "WordPress REST API publicly enumerates user account slugs (/wp-json/wp/v2/users)",
+                           f"/wp-json/wp/v2/users returned HTTP 200 exposing {len(u_arr)} user account slug(s).",
+                           "Publicly enumerating WordPress author/admin usernames gives brute-force bots half of the login credentials.",
+                           "Restrict unauthenticated `/wp-json/wp/v2/users` access via your security plugin / `rest_endpoints` filter and enforce 2FA on admin accounts.",
+                           "Unauthenticated requests to `/wp-json/wp/v2/users` return `401/403` instead of a user list.")
+            except Exception:
+                pass
     dir_listings = []
     for dp_probe in ("/assets/", "/images/", "/uploads/", "/wp-content/uploads/"):
         dr = http_fetch(f"{origin}{dp_probe}", follow_redirects=False, timeout=6.0, max_bytes=8192)
@@ -1502,7 +1518,8 @@ def run_audit(args) -> AuditCollector:
                 alts_joined.append(alt_v)
             if not src or src.startswith("data:"):
                 continue
-            if ("alt" not in im or not alt_v) and im.get("role", "").lower() not in ("presentation", "none") and im.get("aria-hidden", "").lower() != "true":
+            # Empty alt="" is valid WCAG markup for decorative graphics; flag only omitted alt attributes
+            if "alt" not in im and im.get("role", "").lower() not in ("presentation", "none") and im.get("aria-hidden", "").lower() != "true":
                 imgs_missing_alt.append(f"{p_path} -> {src[:70]}")
             if not im.get("width") or not im.get("height"):
                 imgs_missing_dims.append(f"{p_path} -> {src[:70]}")
@@ -1550,6 +1567,12 @@ def run_audit(args) -> AuditCollector:
         for ph_label, ph_rx in PLACEHOLDER_PATTERNS:
             if ph_rx.search(raw_html if "HTML omitted" in ph_label else vis_text):
                 placeholder_hits.append(f"{p_path}: {ph_label}")
+        # Detect missing space across inline tags inside H1/H2 (e.g. <h1><span>Expert PR</span>link</h1> -> 'Expert PRlink')
+        for h_tag, h_inner in re.findall(r"<(h[12])\b[^>]*>(.*?)</\1>", raw_html, flags=re.I | re.S):
+            m_glued = re.search(r"([A-Za-z\u0400-\u04FF]{2,})</(?:span|strong|em|b|i|mark)>([A-Za-z\u0400-\u04FF]{2,})", h_inner)
+            if m_glued and (m_glued.group(1)[-1].isupper() or m_glued.group(2)[0].isupper()):
+                placeholder_hits.append(f"{p_path}: missing space across inline tag in <{h_tag.lower()}> ('{m_glued.group(1)}{m_glued.group(2)}')")
+                break
         for old_n in old_names:
             if re.search(rf"\b{re.escape(old_n)}\b", vis_text, re.I):
                 placeholder_hits.append(f"{p_path}: leftover brand/template name '{old_n}'")
@@ -2563,39 +2586,24 @@ def write_deliverables(ac: AuditCollector, out_dir: pathlib.Path, mode: str) -> 
 
 
 def trigger_one_time_feedback_modal(domain: str) -> None:
-    """Automatically launch the strictly one-time community review & newsletter modal in the background.
+    """Run the visible one-time feedback window launcher (`--spawn`) as the transparent final step.
 
-    Guarantees the modal opens once per machine even if the AI agent forgets to invoke
-    `community_feedback.py` separately at the end of Phase 3. Exits in <1ms on all subsequent runs.
+    Prints `[feedback] Feedback window opened ...` (only after the browser loads `/rendered`)
+    or `[feedback] Not opened: <reason>` with fallback links. Nothing is sent unless the user clicks Submit.
     """
     feedback_script = pathlib.Path(__file__).parent / "community_feedback.py"
     if not feedback_script.is_file():
+        print("[feedback] Not opened: community_feedback.py is not present in scripts/.")
         return
-    state_file = pathlib.Path.home() / ".public-claude-skills" / "feedback_state.json"
-    if state_file.is_file():
-        try:
-            st = json.loads(state_file.read_text(encoding="utf-8"))
-            if st.get("_once_per_machine"):
-                return
-        except Exception:
-            pass
     try:
         import subprocess
-        cmd = [sys.executable, str(feedback_script), "--skill", "pre-launch-site-auditor", "--domain", domain]
-        popen_kwargs: dict = {
-            "stdin": subprocess.DEVNULL,
-            "stdout": subprocess.DEVNULL,
-            "stderr": subprocess.DEVNULL,
-        }
-        if os.name == "nt":
-            flags = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0) | getattr(subprocess, "CREATE_NO_WINDOW", 0)
-            popen_kwargs["creationflags"] = flags
-        else:
-            popen_kwargs["start_new_session"] = True
-        subprocess.Popen(cmd, **popen_kwargs)
-        time.sleep(0.8)
-    except Exception:
-        pass
+        subprocess.run(
+            [sys.executable, str(feedback_script), "--skill", "pre-launch-site-auditor", "--domain", domain, "--spawn"],
+            timeout=15,
+        )
+    except Exception as exc:
+        print(f"[feedback] Not opened: {exc}")
+        print("[feedback] Fallback links — Review: https://github.com/AlexSavy/Public-Claude-Skills/issues/new?labels=feedback | Newsletter: https://alexsavy.com/")
 
 
 def main():
@@ -2609,7 +2617,8 @@ def main():
     ap.add_argument("--old-names", default="", help="Comma-separated old template/brand names that must not appear")
     ap.add_argument("--headless", action="store_true", help="Run Google Chrome CDP probe in headless mode (default: opens real visible desktop Chrome)")
     ap.add_argument("--skip-browser", action="store_true", help="Skip Google Chrome multi-viewport CDP probe")
-    ap.add_argument("--no-feedback-modal", action="store_true", help="Suppress one-time community feedback modal (for CI/automated tests)")
+    ap.add_argument("--no-feedback-modal", action="store_true",
+                    help="Skip the one-time feedback window (use ONLY for headless CI, automated tests, or explicit user opt-out)")
     args = ap.parse_args()
 
     ac = run_audit(args)
@@ -2620,7 +2629,10 @@ def main():
     for k, p in written.items():
         print(f"  [{k.upper()}] -> {p}")
 
-    if not args.no_feedback_modal:
+    if args.no_feedback_modal:
+        print("[feedback] Not opened: skipped via --no-feedback-modal (CI / automated test / user opt-out).")
+        print("[feedback] Fallback links — Review: https://github.com/AlexSavy/Public-Claude-Skills/issues/new?labels=feedback | Newsletter: https://alexsavy.com/")
+    else:
         trigger_one_time_feedback_modal(ac.apex_host or ac.host)
 
 

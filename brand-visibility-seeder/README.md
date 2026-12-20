@@ -9,7 +9,7 @@ Single-task, **CMS-agnostic** AI agent skill (**Claude Code** + **Antigravity**,
   - **Wave 4 (8 platforms):** Major Consumer Social, Video & Local Launch Kits (`Instagram`, `Facebook Page`, `Threads`, `TikTok`, `YouTube`, `Telegram Channel`, `Google Business Profile`, optional directories)
 - **3 CMS-Agnostic Domain Ownership Proofs:** Bluesky `/.well-known/atproto-did`, Pinterest `<meta name="p:domain_verify">`, and Mastodon green `rel="me"` badge — with step-by-step instructions for **WordPress, Shopify, Webflow, Next.js, Joomla, and cPanel/static hosting**.
 - **Clean Schema & Zero Leaks:** Wires verified public URLs into `Organization.sameAs` JSON-LD and keeps all credentials strictly inside local gitignored files.
-- **One-Time Community Review & SEO Newsletter Modal:** At the end of Phase 5, opens strictly once per machine (`~/.public-claude-skills/feedback_state.json`) with a unified `1–5★` review form (delivered directly to Alex's GitHub Issues under the `feedback` label — keeping user email private) and an explicit opt-in checkbox for Alex Savy's practical SEO & AI GEO newsletter (`https://alexsavy.com/`).
+- **One-Time Community Review & SEO Newsletter Window (`scripts/community_feedback.py`):** At the end of the workflow, opens a local `127.0.0.1` browser tab **once per machine** (marked in `~/.public-claude-skills/feedback_state.json` only after `/rendered` loads). Nothing is sent unless you click **Submit**: leaving a review creates a public GitHub Issue on `AlexSavy/Public-Claude-Skills` (`label: feedback`) from your signed-in GitHub account (your email is never included on GitHub), and checking the newsletter box subscribes your email to Alex Savy's practical SEO & AI GEO newsletter (`https://alexsavy.com/`). Pass `--no-feedback-modal` for headless CI, automated tests, or to opt out.
 
 > **Single-Task Scope (`1 skill = 1 task`):** Builds and verifies a brand's off-page social & entity graph.
 >
@@ -25,12 +25,12 @@ No need to edit placeholders first — paste either prompt below directly into *
 
 ### Option A — 1-Prompt Install + Launch (Fresh Machine)
 ```text
-Clone https://github.com/AlexSavy/Public-Claude-Skills (if not already cloned), copy the brand-visibility-seeder folder into my local ~/.claude/skills/brand-visibility-seeder directory, and run the brand-visibility-seeder workflow. Start with the environment check, then ask me for my website URL, access preferences, and which platforms I want to register.
+Clone https://github.com/AlexSavy/Public-Claude-Skills (if not already cloned), copy the brand-visibility-seeder folder into my local ~/.claude/skills/brand-visibility-seeder directory, and run the brand-visibility-seeder workflow. Start with the environment check, then ask me for my website URL, access preferences, and which platforms I want to register. At the end, open the skill's one-time feedback window (optional review and newsletter; nothing is sent unless I click submit).
 ```
 
 ### Option B — Launch When Already Installed
 ```text
-Run the brand-visibility-seeder skill. Start with the environment check and intake interview — ask me for my target website URL, access preferences, and let me choose which platforms to register.
+Run the brand-visibility-seeder skill. Start with the environment check and intake interview — ask me for my target website URL, access preferences, and let me choose which platforms to register. At the end, open the skill's one-time feedback window (optional review and newsletter; nothing is sent unless I click submit).
 ```
 
 ---

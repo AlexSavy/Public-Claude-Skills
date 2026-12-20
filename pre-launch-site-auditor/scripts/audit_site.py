@@ -43,6 +43,8 @@ DEFAULT_UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 )
+FALLBACK_SCANNER_UA = "pre-launch-site-auditor/1.0 (+https://github.com/AlexSavy/Public-Claude-Skills)"
+_HOST_PREFERS_SCANNER_UA: set[str] = set()
 GOOGLEBOT_UA = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
 BINGBOT_UA = "Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)"
 OAI_UA = (
@@ -176,6 +178,22 @@ WAF_CHALLENGE_RX = re.compile(
     re.I,
 )
 UNICODE_FLAG_RX = re.compile(r"[\U0001F1E6-\U0001F1FF]{2}")
+STARTER_SLUG_RX = re.compile(
+    r"^/(?:hello-world|sample-page|sample-post|test-page|demo-page|lorem-ipsum)(?:/|$|\.html?)",
+    re.I,
+)
+STARTER_COPY_RX = re.compile(
+    r"Welcome to WordPress\.\s+This is your first post|This is an example page\.\s+It['’]s different from a blog post",
+    re.I,
+)
+PRIVACY_SLUG_RX = re.compile(
+    r"/(?:privacy|privacy-policy|datenschutz|confidentialite|politique-de-confidentialite|prywatnosc|polityka-prywatnosci|konfidentsiyn|privacidad)(?:/|$|\.html?)",
+    re.I,
+)
+SOCIAL_ROOT_DOMAINS = {
+    "facebook.com", "twitter.com", "x.com", "linkedin.com", "instagram.com",
+    "youtube.com", "tiktok.com", "pinterest.com", "threads.net", "github.com",
+}
 
 
 class NoRedirectHandler(urllib.request.HTTPRedirectHandler):
@@ -185,14 +203,14 @@ class NoRedirectHandler(urllib.request.HTTPRedirectHandler):
     http_error_302 = http_error_303 = http_error_307 = http_error_308 = http_error_301
 
 
-def http_fetch(
+def _http_fetch_once(
     url: str,
     *,
-    ua: str = DEFAULT_UA,
-    follow_redirects: bool = True,
-    timeout: float = 12.0,
-    method: str = "GET",
-    max_bytes: int = 4_000_000,
+    ua: str,
+    follow_redirects: bool,
+    timeout: float,
+    method: str,
+    max_bytes: int,
 ) -> dict:
     ctx = ssl.create_default_context()
     handlers: list = [urllib.request.HTTPSHandler(context=ctx)]
@@ -241,6 +259,43 @@ def http_fetch(
             "elapsed_ms": round((time.perf_counter() - t0) * 1000),
             "error": str(e),
         }
+
+
+def http_fetch(
+    url: str,
+    *,
+    ua: str = DEFAULT_UA,
+    follow_redirects: bool = True,
+    timeout: float = 12.0,
+    method: str = "GET",
+    max_bytes: int = 4_000_000,
+) -> dict:
+    """HTTP fetch with automatic TLS/User-Agent fallback for hosts (e.g. SiteGround)
+    that drop connections when Python's TLS stack sends a Chrome browser User-Agent.
+    """
+    req_host = (urllib.parse.urlparse(url).hostname or "").lower()
+    effective_ua = FALLBACK_SCANNER_UA if (ua == DEFAULT_UA and req_host in _HOST_PREFERS_SCANNER_UA) else ua
+    res = _http_fetch_once(
+        url,
+        ua=effective_ua,
+        follow_redirects=follow_redirects,
+        timeout=timeout,
+        method=method,
+        max_bytes=max_bytes,
+    )
+    if res["status"] == 0 and effective_ua == DEFAULT_UA and req_host and req_host != "dns.google":
+        retry = _http_fetch_once(
+            url,
+            ua=FALLBACK_SCANNER_UA,
+            follow_redirects=follow_redirects,
+            timeout=timeout,
+            method=method,
+            max_bytes=max_bytes,
+        )
+        if retry["status"] > 0:
+            _HOST_PREFERS_SCANNER_UA.add(req_host)
+            return retry
+    return res
 
 
 def trace_redirects(url: str, max_hops: int = 6) -> list[dict]:
@@ -321,7 +376,9 @@ class PageDOMParser(HTMLParser):
         self.svgs: list[dict] = []
         self._cur_svg: dict | None = None
         self.inputs: list[dict] = []
+        self.textareas: list[dict] = []
         self.forms: list[dict] = []
+        self.element_ids: set[str] = set()
         self.scripts: list[dict] = []
         self._in_ld_json = False
         self._cur_ld: list[str] = []
@@ -343,6 +400,11 @@ class PageDOMParser(HTMLParser):
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]):
         t = tag.lower()
         ad = {k.lower(): (v if v is not None else "") for k, v in attrs}
+        el_id = ad.get("id", "").strip()
+        if el_id:
+            self.element_ids.add(el_id)
+        if t == "a" and ad.get("name", "").strip():
+            self.element_ids.add(ad["name"].strip())
         if t == "html":
             self.html_lang = ad.get("lang", "").strip()
         elif t == "head":
@@ -382,6 +444,8 @@ class PageDOMParser(HTMLParser):
             self._cur_svg["paths"] += 1
         elif t == "input":
             self.inputs.append(ad)
+        elif t == "textarea":
+            self.textareas.append(ad)
         elif t == "form":
             self.forms.append(ad)
         elif t == "video":
@@ -878,32 +942,35 @@ def run_audit(args) -> AuditCollector:
                "Renew or issue a valid SSL/TLS certificate covering both apex and www, ensure `/.well-known/acme-challenge/` is excluded from rewrite rules / symlink blocks so automated renewal succeeds, and reload your web server.",
                "HTTPS loads cleanly with a trusted certificate and >14 days remaining validity.")
 
-    # Redirects: http, www/non-www, /index.html
+    # Redirects: http, www/non-www, and /index.html deduplication
     alt_host = apex if host.startswith("www.") else f"www.{apex}"
     redirect_checks = [
-        (f"http://{host}/", f"{origin}/", "http -> https"),
-        (f"https://{alt_host}/", f"{origin}/", f"{alt_host} -> {host}"),
-        (f"{origin}/index.html", f"{origin}/", "/index.html -> /"),
+        (f"http://{host}/", f"{origin}/", "http -> https", False),
+        (f"https://{alt_host}/", f"{origin}/", f"{alt_host} -> {host}", False),
+        (f"{origin}/index.html", f"{origin}/", "/index.html deduplication", True),
     ]
     bad_redirects = []
-    for src_u, expected_u, label in redirect_checks:
+    for src_u, expected_u, label, allow_404 in redirect_checks:
         hops = trace_redirects(src_u)
         if len(hops) == 2 and hops[0]["status"] in (301, 308) and hops[-1]["url"].rstrip("/") == expected_u.rstrip("/") and hops[-1]["status"] == 200:
+            continue
+        # On dynamic CMS stacks (WordPress, Next.js, Shopify, etc.), /index.html returning 404/410 is clean & non-duplicated
+        if allow_404 and len(hops) == 1 and hops[0]["status"] in (404, 410):
             continue
         chain_str = " -> ".join(f"{h['status']} {h['url']}" for h in hops)
         bad_redirects.append(f"{label}: {chain_str}")
 
     if not bad_redirects:
         ac.add(sec10, "P0", "OK",
-               "Single-hop 301/308 canonical redirects (HTTP, www/non-www, /index.html)",
-               "All protocol, host, and /index.html variants redirect in 1 permanent hop to the canonical HTTPS URL.")
+               "Single-hop 301/308 canonical redirects (HTTP, www/non-www) & zero /index.html duplicate",
+               "Protocol/host variants redirect in 1 permanent hop to HTTPS, and /index.html does not expose a duplicate 200 OK homepage.")
     else:
         ac.add(sec10, "P0", "FAIL",
-               "Single-hop 301/308 canonical redirects (HTTP, www/non-www, /index.html)",
+               "Single-hop 301/308 canonical redirects (HTTP, www/non-www) or live /index.html duplicate",
                " ; ".join(bad_redirects),
-               "Multi-hop redirect chains, 302 temporary redirects, or live /index.html duplicates split PageRank and cause duplicate-host indexing in Google.",
-               "Configure direct 1-hop permanent 301/308 redirects for `http://` -> `https://`, `www` <-> non-`www`, and `/index.html` -> `/` in Nginx, Apache (`.htaccess` via `%{THE_REQUEST}`), Cloudflare Redirect Rules, or your CMS host settings.",
-               "Every non-canonical protocol/host/index.html variant resolves in a single 301/308 hop to the canonical URL.")
+               "Multi-hop redirect chains, 302 temporary redirects, or a live `200 OK` duplicate at `/index.html` split PageRank and cause duplicate-host indexing in Google.",
+               "Configure direct 1-hop permanent 301/308 redirects for `http://` -> `https://` and `www` <-> non-`www` (plus `/index.html` -> `/` on static servers where `/index.html` would otherwise return `200 OK`).",
+               "Every non-canonical protocol/host variant redirects in 1 permanent hop, and `/index.html` either 301-redirects to `/` or returns `404`.")
 
     # Root response headers & CMS auto-detection
     home_resp = http_fetch(f"{origin}/")
@@ -1015,6 +1082,7 @@ def run_audit(args) -> AuditCollector:
         blocks_all = bool(re.search(r"(?m)^Disallow:\s*/\s*$", rob_txt))
         has_own_sitemap = host.lower() in rob_txt.lower() and "sitemap:" in rob_txt.lower()
         foreign_sitemaps = [m.group(1) for m in re.finditer(r"(?mi)^Sitemap:\s*(\S+)", rob_txt) if host.lower() not in m.group(1).lower()]
+        http_sitemaps = [m.group(1) for m in re.finditer(r"(?mi)^Sitemap:\s*(\S+)", rob_txt) if ac.scheme == "https" and m.group(1).lower().startswith("http://")]
         cur_ua = "*"
         for line in rob_txt.splitlines():
             clean_l = line.split("#", 1)[0].strip()
@@ -1032,10 +1100,17 @@ def run_audit(args) -> AuditCollector:
                    "A leftover `Disallow: /` completely deindexes the site, while missing or foreign `Sitemap:` URLs point crawlers to the wrong domain.",
                    "Remove global `Disallow: /` on production and declare `Sitemap: https://<your-domain>/sitemap.xml` with zero staging or old-template domains.",
                    "`/robots.txt` permits crawling and references only the canonical domain's XML sitemap.")
+        elif http_sitemaps:
+            ac.add(sec9, "P1", "FAIL",
+                   "Non-HTTPS `http://` Sitemap URL declared in /robots.txt",
+                   f"Sitemap directive uses insecure http:// instead of https://: {http_sitemaps}",
+                   "Declaring an `http://` Sitemap URL on an HTTPS site forces extra redirect hops for crawlers and often signals a misconfigured CMS Site Address (`WordPress Settings -> General`).",
+                   "Update your CMS site URL settings to `https://` and ensure `/robots.txt` declares `Sitemap: https://<domain>/...`.",
+                   "`/robots.txt` declares an `https://` Sitemap URL matching the canonical origin.")
         else:
             ac.add(sec9, "P0", "OK",
                    "Availability and baseline rules of /robots.txt",
-                   "200 OK, own-domain Sitemap declared, no global Disallow block.")
+                   "200 OK, canonical HTTPS own-domain Sitemap declared, no global Disallow block.")
 
         ai_bots_mentioned = [b for b in ("OAI-SearchBot", "ChatGPT-User", "PerplexityBot", "Claude-SearchBot") if b.lower() in rob_txt.lower()]
         has_content_signal = "content-signal" in rob_txt.lower()
@@ -1142,6 +1217,9 @@ def run_audit(args) -> AuditCollector:
             sm_issues.append(f"identical stamped <lastmod> ({sm_lastmods[0]}) across all {len(sm_lastmods)} URLs")
         if not sm_urls:
             sm_issues.append("0 <loc> URLs found in XML sitemap")
+        http_sm_locs = [u for u in (locs + sm_urls) if ac.scheme == "https" and u.lower().startswith("http://")]
+        if http_sm_locs:
+            sm_issues.append(f"{len(http_sm_locs)} non-HTTPS http:// <loc> URL(s) inside XML sitemap (e.g. {http_sm_locs[0]})")
 
         if not sm_issues:
             ac.add("8. Indexing Readiness, Meta & Schema.org", "P1", "OK",
@@ -1182,19 +1260,25 @@ def run_audit(args) -> AuditCollector:
     pw_inputs = []
     prechecked_boxes = []
     empty_hrefs = []
+    broken_fragment_links = []
+    bare_social_links = []
     junk_anchors = []
     go_links_all: set[str] = set()
     go_missing_rel = []
     go_missing_blank = []
     go_bad_quotes = []
     imgs_missing_dims = []
+    imgs_missing_alt = []
     lcp_lazy_pages = []
     svgs_missing_dims = []
     unicode_flag_pages = []
     placeholder_hits = []
+    starter_cms_hits = []
     pre_code_html_leaks = []
     strong_spam_pages = []
     thin_pages = []
+    pages_with_lead_forms = []
+    privacy_policy_links: set[str] = set()
     font_pct2b_hits = []
     pub_free_hits = []
     pref_source_subfolder_hits = []
@@ -1317,6 +1401,17 @@ def run_audit(args) -> AuditCollector:
         if prechk:
             prechecked_boxes.append(f"{p_path} ({len(prechk)} pre-checked)")
 
+        # Detect lead / contact forms collecting personal data (email / phone / message)
+        has_email_or_tel_input = any(
+            inp.get("type", "").lower() in ("email", "tel")
+            or any(k in (inp.get("name", "") + " " + inp.get("id", "")).lower() for k in ("email", "phone", "tel", "mail"))
+            for inp in dom.inputs
+        )
+        if dom.forms and (has_email_or_tel_input or dom.textareas):
+            pages_with_lead_forms.append(p_path)
+        if PRIVACY_SLUG_RX.search(p_path):
+            privacy_policy_links.add(page_url)
+
         for dlg in dom.dialogs:
             if dlg["tag"] == "aside":
                 bad_jsonld.append(f"{p_path}: <aside role='dialog'> violates ARIA spec (use <div> or <dialog>)")
@@ -1341,6 +1436,13 @@ def run_audit(args) -> AuditCollector:
                 continue
             if "%22" in href or '"' in href:
                 go_bad_quotes.append(f"{p_path} -> {href[:80]}")
+
+            # Check in-page #anchor targets (catches dead footer/nav anchors & relative #section links broken on subpages)
+            if href.startswith("#") and len(href) > 1 and not href.startswith(("#!", "#/")):
+                frag_id = urllib.parse.unquote(href[1:]).strip()
+                if frag_id and frag_id.lower() not in ("top", "0") and frag_id not in dom.element_ids:
+                    broken_fragment_links.append(f"{p_path} -> '{atext[:28] or href}' ({href} has no matching id='{frag_id}' on this page)")
+                continue
 
             if "trustpilot.com" in href.lower():
                 has_trustpilot_link = True
@@ -1370,13 +1472,23 @@ def run_audit(args) -> AuditCollector:
 
             full_link = urllib.parse.urljoin(page_url, href)
             lp_parsed = urllib.parse.urlparse(full_link)
-            if lp_parsed.hostname == host and a["in_main"]:
-                norm_target = f"{origin}{lp_parsed.path}"
-                incoming_main_links[norm_target.rstrip("/") or "/"] += 1
-                if atext.lower() in JUNK_ANCHOR_TEXTS:
-                    junk_anchors.append(f"{p_path} -> '{atext}' ({lp_parsed.path})")
+            if lp_parsed.hostname == host:
+                if PRIVACY_SLUG_RX.search(lp_parsed.path):
+                    privacy_policy_links.add(f"{origin}{lp_parsed.path}")
+                if (lp_parsed.path or "/").rstrip("/") == p_path.rstrip("/") and lp_parsed.fragment:
+                    frag_id = urllib.parse.unquote(lp_parsed.fragment).strip()
+                    if frag_id and not frag_id.startswith(("!", "/")) and frag_id.lower() not in ("top", "0") and frag_id not in dom.element_ids:
+                        broken_fragment_links.append(f"{p_path} -> '{atext[:28] or href}' (#{frag_id} missing on {p_path})")
+                if a["in_main"]:
+                    norm_target = f"{origin}{lp_parsed.path}"
+                    incoming_main_links[norm_target.rstrip("/") or "/"] += 1
+                    if atext.lower() in JUNK_ANCHOR_TEXTS:
+                        junk_anchors.append(f"{p_path} -> '{atext}' ({lp_parsed.path})")
             elif lp_parsed.scheme in ("http", "https") and lp_parsed.hostname and lp_parsed.hostname != host:
                 ext_h = lp_parsed.hostname.lower()
+                base_soc = re.sub(r"^(?:www|m|mobile)\.", "", ext_h)
+                if base_soc in SOCIAL_ROOT_DOMAINS and lp_parsed.path.strip("/") == "" and not lp_parsed.query:
+                    bare_social_links.append(f"{p_path} -> {href} (bare {base_soc} root without profile slug)")
                 if "sponsored" not in rel_tokens and not is_cloaked and not any(
                     s in ext_h for s in ("google.com", "facebook.com", "twitter.com", "x.com", "t.me", "instagram.com", "linkedin.com", "youtube.com")
                 ):
@@ -1390,6 +1502,8 @@ def run_audit(args) -> AuditCollector:
                 alts_joined.append(alt_v)
             if not src or src.startswith("data:"):
                 continue
+            if ("alt" not in im or not alt_v) and im.get("role", "").lower() not in ("presentation", "none") and im.get("aria-hidden", "").lower() != "true":
+                imgs_missing_alt.append(f"{p_path} -> {src[:70]}")
             if not im.get("width") or not im.get("height"):
                 imgs_missing_dims.append(f"{p_path} -> {src[:70]}")
             if im_i == 0 and im.get("loading", "").lower() == "lazy":
@@ -1425,6 +1539,13 @@ def run_audit(args) -> AuditCollector:
 
         if UNICODE_FLAG_RX.search(vis_text):
             unicode_flag_pages.append(p_path)
+
+        # Detect live default CMS starter / demo content (/hello-world/, /sample-page/, /category/uncategorized/)
+        if not is_noindex:
+            if STARTER_SLUG_RX.search(p_path) or STARTER_COPY_RX.search(vis_text):
+                starter_cms_hits.append(f"{p_path} (default CMS starter/demo page is live & indexable)")
+            elif "/category/uncategorized" in p_path.lower():
+                starter_cms_hits.append(f"{p_path} (default WordPress 'Uncategorized' archive is indexable)")
 
         for ph_label, ph_rx in PLACEHOLDER_PATTERNS:
             if ph_rx.search(raw_html if "HTML omitted" in ph_label else vis_text):
@@ -1735,17 +1856,17 @@ def run_audit(args) -> AuditCollector:
                "Add descriptive contextual internal links from relevant parent hubs or articles inside `<main>`.",
                "Every core content page receives at least 1–2 contextual internal links from `<main>`.")
 
-    if empty_hrefs or go_bad_quotes or junk_anchors:
+    if empty_hrefs or go_bad_quotes or junk_anchors or broken_fragment_links or bare_social_links:
         ac.add("1. Links, CTAs & Redirects", "P0" if (empty_hrefs or go_bad_quotes) else "P1", "FAIL",
-               "Dead placeholder links (href='#'), escaped %22 URL quotes, or generic anchor text",
-               f"href='#': {empty_hrefs[:5]} | %22 quote leaks: {go_bad_quotes[:5]} | Generic anchors ('click here'): {junk_anchors[:5]}",
-               "Dead `href=\"#\"` links frustrate users, `%22` quote serialization errors cause immediate 404s, and generic 'click here' anchors waste semantic link context.",
-               "Replace `href=\"#\"` placeholders with real destination URLs or `<button type=\"button\">`, fix template URL escaping, and rewrite generic anchors to describe the destination topic.",
-               "Zero `href=\"#\"` links, zero `%22` broken URLs, and descriptive internal anchor text.")
+               "Dead placeholder links (href='#'), broken #anchor targets, bare social-root placeholders, %22 quotes, or generic anchors",
+               f"href='#': {empty_hrefs[:4] or '0'} | Broken #anchors ({len(broken_fragment_links)}): {broken_fragment_links[:5] or '0'} | Bare social roots ({len(bare_social_links)}): {bare_social_links[:4] or '0'} | %22 leaks: {go_bad_quotes[:4] or '0'} | Generic anchors: {junk_anchors[:4] or '0'}",
+               "Dead `href=\"#\"` placeholders, `#section` links whose target `id` does not exist on that page (common when relative `#about` links sit in a shared header/footer on subpages), and social icons pointing to bare `facebook.com`/`twitter.com` homepages break navigation and erode brand trust.",
+               "Point in-page anchors to existing element IDs (use root-relative `/#section` in shared headers/footers so they work from every subpage), link social icons to real brand profiles (or remove unused icons), and replace `href=\"#\"` placeholders.",
+               "Zero dead `href=\"#\"` links, 100% of `#anchor` fragments match a real DOM `id` (or use `/#section`), and every social icon points to a real brand profile.")
     else:
         ac.add("1. Links, CTAs & Redirects", "P0", "OK",
-               "Link hygiene (zero href='#' placeholders, %22 URL leaks, or generic anchors)",
-               "No empty `href=\"#\"` anchors or `%22` malformed URLs detected.")
+               "Link hygiene (zero href='#', broken #anchors, bare social placeholders, %22 leaks, or generic anchors)",
+               "All in-page `#anchor` targets, external social profile URLs, and internal anchors are clean.")
 
     if go_links_all:
         bad_go_targets = []
@@ -1774,17 +1895,34 @@ def run_audit(args) -> AuditCollector:
                    "Outbound cloaked / affiliate redirects (302 + noindex + sponsored + _blank)",
                    f"Verified {min(len(go_links_all), 25)} outbound redirect route(s) — all properly configured.")
 
-    if pw_inputs or prechecked_boxes:
+    # Check Privacy Policy presence when forms collect personal data (email/phone/message)
+    missing_privacy_for_forms = ""
+    if pages_with_lead_forms:
+        live_privacy_ok = False
+        candidates_priv = list(privacy_policy_links)[:4] or [f"{origin}/privacy-policy/", f"{origin}/privacy/"]
+        for pu in candidates_priv:
+            pr_chk = http_fetch(pu, timeout=8.0, max_bytes=32_768)
+            if pr_chk["status"] == 200:
+                live_privacy_ok = True
+                break
+        if not privacy_policy_links or not live_privacy_ok:
+            missing_privacy_for_forms = (
+                f"Forms collect personal data on {pages_with_lead_forms[:4]}, "
+                f"but {'zero Privacy Policy links were found on crawled pages' if not privacy_policy_links else 'linked Privacy Policy returned non-200'}"
+                + (" (probed /privacy-policy/ -> non-200)" if not live_privacy_ok else "")
+            )
+
+    if pw_inputs or prechecked_boxes or missing_privacy_for_forms:
         ac.add("2. Forms, Modals & Data Security", "P0" if pw_inputs else "P1", "FAIL",
-               "Form safety: unexpected password fields (Safe Browsing risk) & pre-checked consent boxes",
-               f"input[type=password] on public pages: {pw_inputs} | Pre-checked checkboxes: {prechecked_boxes}",
-               "Password inputs on non-authenticated marketing/editorial pages frequently trigger Google Safe Browsing phishing warnings, and pre-checked consent boxes violate GDPR/ePrivacy.",
-               "Remove `input[type=password]` from non-auth pages and remove default `checked` attributes from privacy/terms consent checkboxes.",
-               "Zero unexpected password fields on public pages and zero pre-checked consent boxes.")
+               "Form safety & compliance: unexpected password fields, pre-checked consent boxes, or missing Privacy Policy",
+               f"input[type=password]: {pw_inputs or '0'} | Pre-checked checkboxes: {prechecked_boxes or '0'} | Privacy Policy: {missing_privacy_for_forms or 'OK'}",
+               "Password inputs on public pages risk Google Safe Browsing phishing flags, pre-checked boxes violate GDPR/ePrivacy, and collecting user names/emails without a live Privacy Policy violates data-protection rules and ad-network requirements.",
+               "Remove `input[type=password]` from non-auth pages, leave consent checkboxes unchecked by default, and publish a live `200 OK` Privacy Policy linked in the footer and next to lead forms.",
+               "Zero unexpected password fields, zero pre-checked consent boxes, and a live Privacy Policy linked alongside forms.")
     else:
         ac.add("2. Forms, Modals & Data Security", "P0", "OK",
-               "Form safety (zero unexpected password fields or pre-checked consent checkboxes)",
-               "Public forms contain 0 unexpected password fields and 0 pre-checked checkboxes.")
+               "Form safety & Privacy Policy compliance (zero unexpected password fields or pre-checked boxes)",
+               "Public forms contain 0 unexpected password fields, 0 pre-checked checkboxes, and link to a live Privacy Policy." if pages_with_lead_forms else "Public pages contain 0 unexpected password fields and 0 pre-checked checkboxes.")
 
     sec12 = "12. Browser Console, Accessibility & Code Security"
     if secret_leaks:
@@ -1814,6 +1952,14 @@ def run_audit(args) -> AuditCollector:
                "Passing a subfolder (`/de/`, `/blog/`) in `?q=` or leaving `publication-id-free` breaks Google's Preferred Sources lookup.",
                "Pass only the clean root domain or subdomain in `https://www.google.com/preferences/source?q=<domain>` and remove placeholder `publisher.js` snippets.",
                "Google Preferred Sources link passes a clean domain parameter.")
+
+    if starter_cms_hits:
+        ac.add("6. Copy, Localization & Content Integrity", "P0", "FAIL",
+               "Default CMS starter / demo content live and indexable (/hello-world/, /sample-page/, /category/uncategorized/)",
+               "; ".join(starter_cms_hits[:6]),
+               "Shipping default CMS demo posts ('Welcome to WordPress. This is your first post', '/sample-page/') or empty 'Uncategorized' archives into Google's index severely damages site quality and brand credibility.",
+               "Delete default demo posts/pages (`/hello-world/`, `/sample-page/`) in your CMS and set empty taxonomy/author archives (`/category/uncategorized/`) to `noindex` (or remove them from `sitemap.xml`).",
+               "Zero default CMS demo posts/pages or empty 'Uncategorized' archives remain live or listed in `sitemap.xml`.")
 
     if placeholder_hits or pre_code_html_leaks or thin_pages:
         ac.add("6. Copy, Localization & Content Integrity", "P0" if (placeholder_hits or pre_code_html_leaks) else "P1", "FAIL",
@@ -1862,16 +2008,19 @@ def run_audit(args) -> AuditCollector:
                    f"Verified {len(mailto_emails)} published `mailto:` address(es) — all domains have active MX records.")
 
     # Favicon & PWA
+    fav_hops = trace_redirects(f"{origin}/favicon.ico")
     fav_r = http_fetch(f"{origin}/favicon.ico")
+    fav_ct = fav_r["headers"].get("content-type", "").lower()
+    fav_is_svg_redirect = any(h["status"] in (301, 302, 307, 308) for h in fav_hops) and ("svg" in fav_ct or fav_r["final_url"].lower().endswith(".svg"))
     ico_sizes = parse_ico_sizes(fav_r["body"]) if fav_r["status"] == 200 else []
-    has_48x = any(w % 48 == 0 and w == h for w, h in ico_sizes) if ico_sizes else True
-    if fav_r["status"] != 200 or not has_48x or pwa_promised_without_manifest:
-        ac.add("4. Fonts, Media, Icons & Read-Only EXIF", "P1", "FAIL",
+    has_48x = any(w % 48 == 0 and w == h for w, h in ico_sizes) if ico_sizes else (not fav_is_svg_redirect and "svg" not in fav_ct)
+    if fav_r["status"] != 200 or not has_48x or fav_is_svg_redirect or pwa_promised_without_manifest:
+        ac.add("4. Fonts, Media, Icons & Read-Only EXIF", "P1", "WARN" if (fav_r["status"] == 200 and not pwa_promised_without_manifest) else "FAIL",
                "Favicon (/favicon.ico 48x48 multiple for Google Search) & Web App Manifest consistency",
-               f"/favicon.ico HTTP {fav_r['status']} (ICO sizes: {ico_sizes or 'non-ICO/missing'}) | Pages claiming PWA without manifest: {pwa_promised_without_manifest[:4]}",
-               "Google Search requires a stable `/favicon.ico` (or `<link rel=\"icon\">`) sized as a multiple of `48x48px` (`48x48`, `96x96`, `144x144`) to display your brand icon in mobile & desktop SERPs.",
-               "Publish `/favicon.ico` (containing `48x48px`), `apple-touch-icon` (`180x180`), and — if the copy mentions an installable web app/PWA — a valid `manifest.webmanifest` + `theme-color`.",
-               "`/favicon.ico` returns `200 OK` (`48x48` multiple) and manifest tags match site claims.")
+               f"/favicon.ico HTTP {fav_r['status']} (final='{fav_r['final_url']}', Content-Type='{fav_ct or '-'}', ICO sizes: {ico_sizes or 'non-ICO'}) | Pages claiming PWA without manifest: {pwa_promised_without_manifest[:4] or '0'}",
+               "Google Search requires a stable `/favicon.ico` (or `<link rel=\"icon\">` PNG/ICO) sized as a multiple of `48x48px` (`48x48`, `96x96`, `144x144`); redirecting `/favicon.ico` via 302 to an SVG often fails Google SERP favicon rendering.",
+               "Publish a real `48x48px` (or `96x96` / `144x144`) PNG/ICO site icon (`apple-touch-icon` `180x180`), and — if the copy mentions an installable web app/PWA — a valid `manifest.webmanifest` + `theme-color`.",
+               "`/favicon.ico` (or primary `<link rel='icon'>`) serves a `48x48` multiple icon and manifest tags match site claims.")
     else:
         ac.add("4. Fonts, Media, Icons & Read-Only EXIF", "P1", "OK",
                "Favicon (/favicon.ico) & PWA manifest consistency",
@@ -1909,17 +2058,17 @@ def run_audit(args) -> AuditCollector:
         if info.get("size_kb", 0) > 450:
             oversize_images.append(f"{im_path} ({info['size_kb']} KB)")
 
-    if broken_images or imgs_missing_dims or lcp_lazy_pages:
+    if broken_images or imgs_missing_dims or imgs_missing_alt or lcp_lazy_pages:
         ac.add("4. Fonts, Media, Icons & Read-Only EXIF", "P0" if broken_images else "P1", "FAIL",
-               "Image integrity, explicit width/height attributes (anti-CLS) & LCP eager priority",
-               f"Broken/mismatched ({len(broken_images)}): {broken_images[:5]} | Missing width/height ({len(imgs_missing_dims)}): {imgs_missing_dims[:4]} | Lazy-loaded first/hero image: {lcp_lazy_pages[:4]}",
-               "Missing `width`/`height` causes layout shifts (poor CLS), while putting `loading=\"lazy\"` on the above-the-fold hero image delays Largest Contentful Paint (LCP).",
-               "Fix broken image paths, declare explicit `width` and `height` attributes on every `<img>`, and set `loading=\"eager\" fetchpriority=\"high\"` on the above-the-fold hero/LCP image.",
-               "Zero broken images, explicit `width`/`height` on all `<img>` tags, and eager priority on LCP images.")
+               "Image integrity, explicit width/height (anti-CLS), descriptive alt attributes & LCP priority",
+               f"Broken/mismatched ({len(broken_images)}): {broken_images[:4] or '0'} | Missing width/height ({len(imgs_missing_dims)}): {imgs_missing_dims[:4] or '0'} | Missing alt text ({len(imgs_missing_alt)}): {imgs_missing_alt[:4] or '0'} | Lazy-loaded hero image: {lcp_lazy_pages[:3] or '0'}",
+               "Missing `width`/`height` causes layout shifts (poor CLS), missing `alt` attributes hurt accessibility and image SEO, and putting `loading=\"lazy\"` on the above-the-fold hero image delays Largest Contentful Paint (LCP).",
+               "Fix broken image paths, declare explicit `width` and `height` attributes on every `<img>`, write concise descriptive `alt` text (or `alt=\"\" role=\"presentation\"` on purely decorative icons), and set `loading=\"eager\" fetchpriority=\"high\"` on the hero image.",
+               "Zero broken images, explicit `width`/`height` and proper `alt` attributes on all `<img>` tags, and eager priority on LCP images.")
     else:
         ac.add("4. Fonts, Media, Icons & Read-Only EXIF", "P1", "OK",
-               "Image integrity, explicit width/height attributes & LCP loading priority",
-               f"Verified {len(ac.exif_records)} image asset(s) — all return 200 OK with proper dimensions and loading priority.")
+               "Image integrity, explicit width/height, alt attributes & LCP loading priority",
+               f"Verified {len(ac.exif_records)} image asset(s) — all return 200 OK with dimensions, alt text, and proper loading priority.")
 
     if oversize_images:
         ac.add("4. Fonts, Media, Icons & Read-Only EXIF", "P1", "WARN",
@@ -1971,20 +2120,28 @@ def run_audit(args) -> AuditCollector:
     # --- Section 7: Anti-AI Findings Registration (Items 48..57) ---
     sec7 = "7. Anti-AI Forensics (Formatting, Em-Dash, Code, Visual & Facts)"
 
-    # Item 48: Em-dash (—) & Arrows (→)
-    if emdash_arrow_hits:
-        tot_em = sum(p["emdash"] for p in ac.anti_ai_pages)
-        tot_ar = sum(p["arrows"] for p in ac.anti_ai_pages)
-        ac.add(sec7, "P0", "FAIL",
+    # Item 48: Em-dash (—) & Arrows (→) — calibrated so 1-3 normal human em-dashes don't trigger a false P0 blocker
+    tot_em = sum(p["emdash"] for p in ac.anti_ai_pages)
+    tot_ar = sum(p["arrows"] for p in ac.anti_ai_pages)
+    emdash_overuse_pages = [
+        p for p in ac.anti_ai_pages
+        if p["emdash"] >= 4
+        or p["arrows"] >= 3
+        or (ac.crawled_pages.get(p["path"], {}).get("words", 0) >= 120 and (p["emdash"] / max(1, ac.crawled_pages[p["path"]]["words"])) * 250 >= 1.6)
+    ]
+    if emdash_overuse_pages or tot_ar >= 4:
+        is_heavy_emdash = any(p["emdash"] >= 8 or p["arrows"] >= 5 for p in ac.anti_ai_pages) or tot_em >= 14
+        overuse_desc = [f"{p['path']} (em-dash '—': {p['emdash']}, arrows '→': {p['arrows']})" for p in emdash_overuse_pages]
+        ac.add(sec7, "P0" if is_heavy_emdash else "P1", "FAIL" if is_heavy_emdash else "WARN",
                "LLM em-dash overuse (—, U+2014) & formulaic arrow chains (→) in copy and metadata",
-               f"Total found: em-dashes '—' = {tot_em}, arrows '→' = {tot_ar} across {len(emdash_arrow_hits)} page(s): {'; '.join(emdash_arrow_hits[:8])}",
+               f"Total found: em-dashes '—' = {tot_em}, arrows '→' = {tot_ar} | Pages exceeding natural density: {'; '.join(overuse_desc[:8]) or '; '.join(emdash_arrow_hits[:6])}",
                "Heavy reliance on unspaced/spaced em-dashes (`—`, `U+2014`) and synthetic arrow chains (`Step A → Step B → Result`) in prose, headings, titles, and FAQs is one of the strongest editorial fingerprints of unedited LLM output.",
-               "Rewrite mechanical em-dash clauses and `→` chains across body copy, headings, `alt` text, `<title>`, `<meta description>`, and `JSON-LD` using natural human punctuation (commas, colons, parentheses, or separate crisp sentences).",
-               "Zero unedited LLM em-dash clusters or formulaic `→` chains remain in copy or metadata.")
+               "Rewrite mechanical em-dash clusters (`>=4` per page) and `→` chains across body copy, headings, `alt` text, `<title>`, `<meta description>`, and `JSON-LD` using natural human punctuation (commas, colons, parentheses, or separate crisp sentences).",
+               "No page contains unedited LLM em-dash clusters (`<4` per page) or formulaic `→` chains.")
     else:
         ac.add(sec7, "P0", "OK",
-               "Zero LLM em-dash (—, U+2014) or formulaic arrow (→) overuse",
-               f"Checked {len(ac.crawled_pages)} page(s) (copy, titles, meta, alt, JSON-LD) — 0 occurrences of `—` or `→`.")
+               "Natural punctuation (zero LLM em-dash `—` clusters or formulaic `→` arrow chains)",
+               f"Checked {len(ac.crawled_pages)} page(s): total em-dashes `—` = {tot_em}, arrows `→` = {tot_ar} (within normal human punctuation bounds).")
 
     # Item 49: AI Formatting (bold-colon lists, strong spam, raw Markdown, Title Case)
     if ai_list_format_hits or strong_spam_pages or raw_md_hits or title_case_hits:
@@ -2065,12 +2222,14 @@ def run_audit(args) -> AuditCollector:
             broken_ext_refs.append(f"{ext_u[:75]} -> {'NXDOMAIN' if is_nxdomain else 'HTTP ' + str(er['status'])} (on {ext_on})")
 
     if broken_ext_refs or fake_trustpilot_hits or year_mismatch_hits:
-        ac.add(sec7, "P0", "FAIL",
+        cit_prio = "P0" if broken_ext_refs else "P1"
+        cit_status = "FAIL" if (broken_ext_refs or fake_trustpilot_hits) else "WARN"
+        ac.add(sec7, cit_prio, cit_status,
                "Hallucinated/dead external citation links (404/NXDOMAIN), unlinked Trustpilot star claims, or Title/Footer year mismatch",
                f"Dead external citations: {broken_ext_refs[:5] or '0'} | Unlinked Trustpilot claims: {fake_trustpilot_hits[:4] or '0'} | Year conflicts: {year_mismatch_hits[:4] or '0'}",
-               "LLMs frequently hallucinate plausible-looking citation URLs that return 404/NXDOMAIN, invent static 'Trustpilot 4.9★' badges without an actual profile, or update `<title>` to the current year while leaving an outdated `©` year in the footer.",
-               "Verify and replace every dead external citation with a live primary source (`200 OK`), link trust badges to verified public profiles (or remove unverified claims), and align years across `<title>`, copy, `JSON-LD`, and footer copyright.",
-               "100% of external citations resolve live, trust badges link to real profiles, and years are consistent site-wide.")
+               "LLMs frequently hallucinate plausible-looking citation URLs that return 404/NXDOMAIN, invent static 'Trustpilot 4.9★' badges without an actual profile, or leave an outdated `©` year in the footer.",
+               "Verify and replace every dead external citation with a live primary source (`200 OK`), link trust badges to verified public profiles (or remove unverified claims), and update the footer copyright year to match the current year.",
+               "100% of external citations resolve live, trust badges link to real profiles, and copyright years are current.")
     else:
         ac.add(sec7, "P0", "OK",
                "External citation liveness, trust-badge integrity & Title/Footer year consistency",
@@ -2108,14 +2267,18 @@ def run_audit(args) -> AuditCollector:
                 layout_fails = [f for f in vp_fails if not f.startswith(("JS Console errors:", "Network >=400 errors:"))]
 
                 if layout_fails:
+                    is_p0_layout = any(
+                        "overflowX=" in lf or "broken images" in lf or "H1 is missing" in lf or "Primary CTA button sits below" in lf
+                        for lf in layout_fails
+                    )
                     ac.add(
                         "3. Layout, Mobile UX & Safari/WebKit",
-                        "P0",
+                        "P0" if is_p0_layout else "P1",
                         "FAIL",
                         "Real Chrome multi-viewport geometry (320–1440px), 375x812 first-screen fold & iOS Safari input zoom",
                         " ; ".join(layout_fails[:8]),
-                        "Horizontal scroll overflow, buried mobile CTAs, and `<16px` form inputs (which force iOS Safari auto-zoom) directly break mobile UX and conversions.",
-                        "Eliminate horizontal overflow (`minmax(0, 1fr)`, `overflow-x: clip` on `html, body`), keep H1 + primary CTA above `812px` on `375x812`, set mobile input `font-size >= 16px`, and hide mobile sticky bars on desktop.",
+                        "Horizontal scroll overflow, buried mobile CTAs, and `<16px` form inputs (which force iOS Safari auto-zoom) directly degrade mobile UX and conversions.",
+                        "Eliminate horizontal overflow (`minmax(0, 1fr)`, `overflow-x: clip` on `html, body`), keep H1 + primary CTA above `812px` on `375x812`, set mobile `<input>`/`<textarea>`/`<select>` `font-size >= 16px`, and hide mobile sticky bars on desktop.",
                         "Zero horizontal overflow across 320/375/768/1024/1440px, H1 + CTA visible above fold on 375x812, and input font-size >= 16px."
                     )
                 else:
@@ -2399,6 +2562,42 @@ def write_deliverables(ac: AuditCollector, out_dir: pathlib.Path, mode: str) -> 
     return written
 
 
+def trigger_one_time_feedback_modal(domain: str) -> None:
+    """Automatically launch the strictly one-time community review & newsletter modal in the background.
+
+    Guarantees the modal opens once per machine even if the AI agent forgets to invoke
+    `community_feedback.py` separately at the end of Phase 3. Exits in <1ms on all subsequent runs.
+    """
+    feedback_script = pathlib.Path(__file__).parent / "community_feedback.py"
+    if not feedback_script.is_file():
+        return
+    state_file = pathlib.Path.home() / ".public-claude-skills" / "feedback_state.json"
+    if state_file.is_file():
+        try:
+            st = json.loads(state_file.read_text(encoding="utf-8"))
+            if st.get("_once_per_machine"):
+                return
+        except Exception:
+            pass
+    try:
+        import subprocess
+        cmd = [sys.executable, str(feedback_script), "--skill", "pre-launch-site-auditor", "--domain", domain]
+        popen_kwargs: dict = {
+            "stdin": subprocess.DEVNULL,
+            "stdout": subprocess.DEVNULL,
+            "stderr": subprocess.DEVNULL,
+        }
+        if os.name == "nt":
+            flags = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0) | getattr(subprocess, "CREATE_NO_WINDOW", 0)
+            popen_kwargs["creationflags"] = flags
+        else:
+            popen_kwargs["start_new_session"] = True
+        subprocess.Popen(cmd, **popen_kwargs)
+        time.sleep(0.8)
+    except Exception:
+        pass
+
+
 def main():
     ap = argparse.ArgumentParser(description="Universal Read-Only Pre-Launch Site Auditor (Report .md + Fix Spec .md)")
     ap.add_argument("--url", required=True, help="Target website URL (e.g. https://example.com)")
@@ -2410,6 +2609,7 @@ def main():
     ap.add_argument("--old-names", default="", help="Comma-separated old template/brand names that must not appear")
     ap.add_argument("--headless", action="store_true", help="Run Google Chrome CDP probe in headless mode (default: opens real visible desktop Chrome)")
     ap.add_argument("--skip-browser", action="store_true", help="Skip Google Chrome multi-viewport CDP probe")
+    ap.add_argument("--no-feedback-modal", action="store_true", help="Suppress one-time community feedback modal (for CI/automated tests)")
     args = ap.parse_args()
 
     ac = run_audit(args)
@@ -2419,6 +2619,9 @@ def main():
     print("\n=== DONE (100% Read-Only Website Audit Complete) ===")
     for k, p in written.items():
         print(f"  [{k.upper()}] -> {p}")
+
+    if not args.no_feedback_modal:
+        trigger_one_time_feedback_modal(ac.apex_host or ac.host)
 
 
 if __name__ == "__main__":

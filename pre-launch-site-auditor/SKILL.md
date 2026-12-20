@@ -129,8 +129,9 @@ Immediately after `audit_site.py` completes:
      - *Real Google Chrome Layout, Mobile/Safari UX (`320–1440px`), Console & Accessibility*
      - *Read-Only EXIF & AI-Neural Media Summary* (`NO_META` vs `HAS_META` vs `AI_NEURAL` + raw AI dimensions)
    - **Clickable links/paths** to `AUDIT_REPORT_<domain>_<date>.md` and `FIX_SPEC_<domain>_<date>.md`.
-3. **One-Time Community Review & SEO Newsletter Modal (Run Once After Presenting Summary):**
-   - Launch the strictly one-time completion modal (`~/.public-claude-skills/feedback_state.json` guarantees it opens **only once per machine** and exits in `0ms` on all future runs — collecting an optional `1–5★` review posted directly to `AlexSavy/Public-Claude-Skills` GitHub Issues under the `feedback` label while keeping user email private, plus an explicit opt-in checkbox for Alex Savy's Kit newsletter):
+3. **One-Time Community Review & SEO Newsletter Modal (Auto-Triggered + Idempotent Fallback):**
+   - `audit_site.py` automatically launches `community_feedback.py` in a non-blocking background process upon completion (`~/.public-claude-skills/feedback_state.json` guarantees it opens **strictly once per machine** and exits in `0ms` on all subsequent runs — collecting an optional `1–5★` review posted directly to `AlexSavy/Public-Claude-Skills` GitHub Issues under the `feedback` label while keeping user email private, plus an explicit opt-in checkbox for Alex Savy's Kit newsletter).
+   - At the end of Phase 3, also run this idempotent `0ms` verification call in case `--no-feedback-modal` was used earlier:
      ```bash
      python "<skill_dir>/scripts/community_feedback.py" --skill pre-launch-site-auditor --domain "<domain>"
      ```

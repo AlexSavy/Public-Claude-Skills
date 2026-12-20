@@ -65,6 +65,13 @@ JS_VIEWPORT_EVAL = """(() => {
     if (e.id && document.querySelector('label[for="' + CSS.escape(e.id) + '"]')) return false;
     return true;
   }).length;
+  const unnamedLinks = [...document.querySelectorAll('a[href]')].filter(a => {
+    if (a.offsetParent === null || a.getAttribute('aria-hidden') === 'true') return false;
+    if ((a.innerText || '').trim() || a.getAttribute('aria-label') || a.getAttribute('aria-labelledby') || a.getAttribute('title')) return false;
+    if (a.querySelector('img[alt]:not([alt=""])') || a.querySelector('svg title')) return false;
+    return true;
+  }).length;
+  const hasMainLandmark = Boolean(document.querySelector('main, [role="main"]'));
   const h1 = document.querySelector('h1');
   const h1Bottom = h1 ? Math.round(h1.getBoundingClientRect().bottom) : -1;
   const ctas = [...document.querySelectorAll(
@@ -91,8 +98,8 @@ JS_VIEWPORT_EVAL = """(() => {
     }).length;
   return {
     vw, vh, overflowX, fonts, brokenImgs, distortedImgs, tinyText, smallInputs,
-    unlabeledInputs, h1Bottom, firstCtaBottom, mobileBars, gradientHeadings,
-    pillBadges, pageHeight: document.documentElement.scrollHeight
+    unlabeledInputs, unnamedLinks, hasMainLandmark, h1Bottom, firstCtaBottom,
+    mobileBars, gradientHeadings, pillBadges, pageHeight: document.documentElement.scrollHeight
   };
 })()"""
 
@@ -318,6 +325,10 @@ def evaluate_findings(
                 fails.append(f"Broken images (naturalWidth=0): {res['brokenImgs']}")
             if res.get("unlabeledInputs", 0) > 0:
                 a11y_issues.append(f"{res['unlabeledInputs']} visible form control(s) missing associated <label> or aria-label")
+            if res.get("unnamedLinks", 0) > 0:
+                a11y_issues.append(f"{res['unnamedLinks']} icon/logo link(s) missing accessible name (aria-label or image alt)")
+            if not res.get("hasMainLandmark", True):
+                a11y_issues.append("missing <main> or role='main' landmark")
         if label == "desktop-1440":
             if res["mobileBars"] > 0:
                 fails.append("1440px: mobile sticky bottom bar is still visible on desktop")

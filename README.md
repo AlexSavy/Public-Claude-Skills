@@ -15,7 +15,7 @@ Every skill in this repository follows four core principles:
 | Skill Folder | Single Task | CMS Compatibility | Guide |
 | :--- | :--- | :--- | :--- |
 | [`brand-visibility-seeder/`](./brand-visibility-seeder/) | Build a verified off-page brand entity graph across up to 40 selectable platforms + domain ownership proofs + `Organization.sameAs` JSON-LD | WordPress, Shopify, Webflow, Next.js, Joomla, cPanel/Static | [README](./brand-visibility-seeder/README.md) |
-| [`pre-launch-site-auditor/`](./pre-launch-site-auditor/) | Final pre-production Read-Only Release Gate (`GO / NO-GO`) across 13 sections & 106 checks (technical, UX/Safari, Anti-AI, SEO/index, cannibalization, EXIF/C2PA, DNS/SSL/email DNS & PageSpeed) before deploying to production | WordPress, Shopify, Webflow, Next.js, Joomla, Custom/Static | [README](./pre-launch-site-auditor/README.md) |
+| [`pre-launch-site-auditor/`](./pre-launch-site-auditor/) | Final pre-production Read-Only Release Gate (`GO / NO-GO`) with automatic visible Google Chrome CDP inspection across 12 sections & 97 checks (technical, mobile/Safari UX, Anti-AI forensics, SEO/Schema, EXIF/C2PA, DNS/SSL/email DNS & Chrome Console/A11y) before deploying to production | WordPress, Shopify, Webflow, Next.js, Joomla, Custom/Static | [README](./pre-launch-site-auditor/README.md) |
 
 ---
 
@@ -30,7 +30,7 @@ Clone https://github.com/AlexSavy/Public-Claude-Skills (if not already cloned), 
 
 ### Launch `pre-launch-site-auditor`
 ```text
-Clone https://github.com/AlexSavy/Public-Claude-Skills (if not already cloned), copy the pre-launch-site-auditor folder into my local ~/.claude/skills/pre-launch-site-auditor directory, and run the pre-launch-site-auditor workflow. Start with the environment check, then ask me for the staging or production website URL I want to verify before going live.
+Clone https://github.com/AlexSavy/Public-Claude-Skills (if not already cloned), copy the pre-launch-site-auditor folder into my local ~/.claude/skills/pre-launch-site-auditor directory, and run the pre-launch-site-auditor workflow. Start with the environment check, then ask me for the staging or production website URL I want to verify in Google Chrome before going live.
 ```
 
 ---

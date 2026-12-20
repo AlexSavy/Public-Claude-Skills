@@ -1,6 +1,6 @@
-# Pre-Launch Website Audit & Anti-AI Checklist (106 Checks Across 13 Sections)
+# Pre-Launch Website Audit & Anti-AI Checklist (97 Checks Across 12 Sections)
 
-> Complete final pre-production reference catalog for `pre-launch-site-auditor`. Every rule is **CMS-agnostic** (applies across **WordPress**, **Shopify**, **Webflow**, **Next.js**, **Joomla**, **Drupal**, and custom static/dynamic stacks) and runs externally in **100% Read-Only Mode** without requiring server or mailbox credentials.
+> Complete final pre-production reference catalog for `pre-launch-site-auditor`. Every rule is **CMS-agnostic** (applies across **WordPress**, **Shopify**, **Webflow**, **Next.js**, **Joomla**, **Drupal**, and custom static/dynamic stacks) and runs externally in **100% Read-Only Mode** using **real visible Google Chrome (zero-dependency CDP)** + pure Python HTTP/DNS/SSL/EXIF inspection without requiring server or mailbox credentials.
 
 ---
 
@@ -120,7 +120,7 @@
 | `61` | **[P0]** | **Self-referencing `canonical` & single `<head>` element** | Every indexable page emits one `<head>` and an exact self-referencing `<link rel="canonical">` matching the scheme, host, and trailing-slash convention in `sitemap.xml`. |
 | `62` | **[P0]** | **Valid `JSON-LD` without double-escaping** | All `<script type="application/ld+json">` blocks parse as valid JSON without double-escaped quotes (`\"\"`) or `\u0026` artifacts and pass Rich Results validation. |
 | `63` | **[P1]** | **Clean `sitemap.xml` & genuine `<lastmod>` timestamps** | `sitemap.xml` serves `application/xml`, includes only canonical `200 OK` URLs (zero `301`, `404`, or `noindex` URLs), and emits authentic per-page `<lastmod>` dates rather than a single uniform build date. |
-| `64` | **[P1]** | **Unique, untruncated `Title` & `Meta Description`** | Every page has a unique `<title>` (`<=60–65` chars) and unique `<meta name="description">` (`120–155` chars), plus `max-image-preview:large`. |
+| `64` | **[P1]** | **Unique, untruncated `Title`, `Meta Description` & non-overlapping `H1`** | Every page has a unique `<title>` (`<=60–65` chars), unique `<meta name="description">` (`120–155` chars), `max-image-preview:large`, and distinct on-page `Title`/`H1` focus across same-language URLs (`<60%` pairwise overlap). |
 | `65` | **[P1]** | **Schema.org alignment with visible content** | `BreadcrumbList` appears only on internal pages, `FAQPage` answers match visible FAQs, `Organization.sameAs` contains only live `HTTP 200` profiles, and no fabricated `AggregateRating` markup is present. |
 | `66` | **[P1]** | **Complete OpenGraph & Twitter Card metadata** | Public pages define `og:title`, `og:description`, `og:site_name`, `og:url`, `twitter:card="summary_large_image"`, and a live `1200×630` `og:image` (`200 OK`). |
 | `67` | **[P1]** | **Accurate `<html lang>` & reciprocal `hreflang`** | `<html lang="...">` matches the page language/region; multilingual sites maintain 100% reciprocal `hreflang` links + `x-default` with zero links to `404` or redirects. |
@@ -128,73 +128,57 @@
 
 ---
 
-## 9. Index Analysis & Cannibalization (5 Checks)
+## 9. `robots.txt`, `llms.txt` & AI Crawlers (6 Checks)
 
 | # | Priority | Check Name | What It Verifies |
 | :---: | :---: | :--- | :--- |
-| `69` | **[P0]** | **Live index vs. `sitemap.xml` (`Index Bloat` & `Index Gap`)** | Compares live Google `site:<domain>` / GSC Pages against `sitemap.xml` to catch **Index Bloat** (tag/author archives, pagination, `?filter=` parameters, tracking slugs, old drop URLs) and **Index Gaps** (money pages stuck in `'Crawled - currently not indexed'`). |
-| `70` | **[P0]** | **User-declared vs. Google-selected canonical parity** | Verifies in GSC URL Inspection / Pages that `'Duplicate, Google chose different canonical than user'` is `0` across core pages. |
-| `71` | **[P0]** | **Zero protocol, `www`, trailing-slash, or case duplicates in SERPs** | Checks `site:<domain> inurl:www`, `site:<domain> -inurl:https`, and `site:<domain> inurl:index.html` to confirm single-host canonical indexing. |
-| `72` | **[P0]** | **On-Page intent, `Title`, `H1` & anchor cannibalization matrix** | Enforces `1 search cluster = 1 URL`: flags any pair of same-language content pages with exact duplicate Titles/H1s or `>=60%` Jaccard keyword overlap, or child pages cannibalizing the homepage's primary head term. |
-| `73` | **[P0]** | **Live SERP & GSC query cannibalization (`1 query -> 2+ URLs`)** | Analyzes GSC `Query × Page` data (`--gsc-csv`) and `site:<domain> "<keyword>"` checks to flag queries where a secondary URL siphons `>=15%` of impressions, recommending `301` consolidation or intent separation. |
+| `69` | **[P0]** | **`/robots.txt` availability & canonical `Sitemap:`** | `/robots.txt` returns `200 OK` (`text/plain`), blocks non-public utility routes (`/api/`, `/admin/`, `/go/`), and declares `Sitemap: https://<this-domain>/sitemap.xml` with zero leftover staging domains. |
+| `70` | **[P1]** | **Zero `Disallow` + `meta noindex` conflicts** | URLs carrying `meta noindex` for index removal are not simultaneously blocked via `Disallow` in `robots.txt` (so crawlers can actually read the `noindex` directive). |
+| `71` | **[P1]** | **Explicit `Allow` for AI search citation bots** | `/robots.txt` permits citation-driving AI search crawlers (`OAI-SearchBot`, `ChatGPT-User`, `PerplexityBot`, `Claude-SearchBot`, `Applebot`, `Googlebot`, `Bingbot`). |
+| `72` | **[P1]** | **`Content-Signal` policy & junk-scraper blocks** | Optional `Content-Signal` policy declared alongside `Disallow: /` blocks for aggressive non-search scrapers (`Bytespider`, `PetalBot`, `MJ12bot`, `BLEXBot`, `DotBot`). |
+| `73` | **[P1]** | **`/llms.txt` and `/llms-full.txt` availability** | `https://<domain>/llms.txt` and `/llms-full.txt` return `200 OK` with `Content-Type: text/plain; charset=utf-8` (not `404` or HTML fallbacks) and are not blocked by WAF for AI User-Agents. |
+| `74` | **[P1]** | **`llms.txt` entity accuracy & live URL hygiene** | Links and entity descriptions inside `llms.txt` / `llms-full.txt` match the live production domain (`200 OK`) without draft slugs or outdated brand names. |
 
 ---
 
-## 10. `robots.txt`, `llms.txt` & AI Crawlers (6 Checks)
+## 10. Server, DNS, SSL & Deployment (14 Checks)
 
 | # | Priority | Check Name | What It Verifies |
 | :---: | :---: | :--- | :--- |
-| `74` | **[P0]** | **`/robots.txt` availability & canonical `Sitemap:`** | `/robots.txt` returns `200 OK` (`text/plain`), blocks non-public utility routes (`/api/`, `/admin/`, `/go/`), and declares `Sitemap: https://<this-domain>/sitemap.xml` with zero leftover staging domains. |
-| `75` | **[P1]** | **Zero `Disallow` + `meta noindex` conflicts** | URLs carrying `meta noindex` for index removal are not simultaneously blocked via `Disallow` in `robots.txt` (so crawlers can actually read the `noindex` directive). |
-| `76` | **[P1]** | **Explicit `Allow` for AI search citation bots** | `/robots.txt` permits citation-driving AI search crawlers (`OAI-SearchBot`, `ChatGPT-User`, `PerplexityBot`, `Claude-SearchBot`, `Applebot`, `Googlebot`, `Bingbot`). |
-| `77` | **[P1]** | **`Content-Signal` policy & junk-scraper blocks** | Optional `Content-Signal` policy declared alongside `Disallow: /` blocks for aggressive non-search scrapers (`Bytespider`, `PetalBot`, `MJ12bot`, `BLEXBot`, `DotBot`). |
-| `78` | **[P1]** | **`/llms.txt` and `/llms-full.txt` availability** | `https://<domain>/llms.txt` and `/llms-full.txt` return `200 OK` with `Content-Type: text/plain; charset=utf-8` (not `404` or HTML fallbacks) and are not blocked by WAF for AI User-Agents. |
-| `79` | **[P1]** | **`llms.txt` entity accuracy & live URL hygiene** | Links and entity descriptions inside `llms.txt` / `llms-full.txt` match the live production domain (`200 OK`) without draft slugs or outdated brand names. |
+| `75` | **[P0]** | **Authoritative NS delegation & healthy DNS zone** | Domain delegates to active authoritative nameservers and public resolvers (`8.8.8.8`, `1.1.1.1`) return `NOERROR` with valid `A`/`AAAA` records (zero `REFUSED` or `SERVFAIL`). |
+| `76` | **[P0]** | **Zero duplicated domain suffixes in DNS zone (`domain.tld.domain.tld`)** | Relative DNS zone labels (`@`, `www`, `mail`, `_dmarc`, `<selector>._domainkey`) are entered without accidentally duplicating the domain suffix (`example.com.example.com`). |
+| `77` | **[P0]** | **Valid SSL/TLS certificate & unobstructed ACME renewal** | Certificate covers apex + `www` with `>14` days remaining, and `/.well-known/acme-challenge/` is excluded from rewrite rules / symlink restrictions so automated Let's Encrypt / ACME renewals never fail with `403`. |
+| `78` | **[P0]** | **Single-hop `301/308` host & protocol canonicalization** | `http://domain`, `http://www.domain`, and non-canonical `www`/apex variants redirect in **1 direct permanent hop** to the canonical HTTPS origin. |
+| `79` | **[P0]** | **`/index.html` deduplication without redirect loops** | Direct requests to `/index.html` and `/section/index.html` `301`-redirect to clean trailing-slash URLs (`/` and `/section/`) without triggering `DirectoryIndex` loops. |
+| `80` | **[P0]** | **Web server config syntax & directory listing disabled** | Server rules (`.htaccess` / Nginx conf) contain pure ASCII directives (zero homoglyph typos), disable directory indexing (`Options -Indexes` / `autoindex off`), and pass config validation. |
+| `81` | **[P0]** | **Atomic deployment preserving `.well-known/` and data directories** | Deploy scripts create a rollback backup and exclude `/.well-known/`, persistent uploads/form data, and search verification files from clean-wipe overwrites. |
+| `82` | **[P1]** | **DNS propagation verification prior to ACME issuance** | New domains verify global `A`/`AAAA` propagation on `1.1.1.1` / `8.8.8.8` before triggering ACME SSL issuance to avoid Let's Encrypt rate-limit lockouts. |
+| `83` | **[P1]** | **HTTP security headers (`HSTS`, `nosniff`, `Referrer-Policy`)** | HTTPS responses include `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, and `Referrer-Policy: strict-origin-when-cross-origin`. |
+| `84` | **[P1]** | **Tiered `Cache-Control`, compression & asset fingerprinting** | Brotli/Gzip compression enabled; HTML/XML/TXT/JSON use short TTLs (`0–300s`) for instant content updates, while fingerprinted CSS/JS/WebP/WOFF2 assets use 1-year `immutable` caching. |
+| `85` | **[P1]** | **Scanner & dotfile blocking (`.git`, `.env`, `*.bak`, unused `/wp-login.php`)** | Automated vulnerability probes to `/.git/`, `/.env`, `*.bak`, or unused CMS admin endpoints on static sites are rejected cleanly (`403/404`). |
+| `86` | **[P1]** | **Public directory listing disabled (`Index of /`)** | Probing common asset directories (`/assets/`, `/images/`, `/uploads/`, `/wp-content/uploads/`) returns `403/404` or a clean index rather than exposing raw `"Index of /"` file listings. |
+| `87` | **[P1]** | **HTTP compression (`Brotli / Gzip`) & server version hygiene** | Text responses (`text/html`, CSS, JS, JSON, SVG) support `br` or `gzip` compression and response headers avoid leaking vulnerable minor runtime versions (`X-Powered-By`). |
+| `88` | **[P2]** | **Minified production CSS/JS & zero exposed `.map` source maps** | Production stylesheets and JS bundles are minified through the active build pipeline and do not expose full proprietary source trees via publicly downloadable `*.js.map` files. |
 
 ---
 
-## 11. Server, DNS, SSL & Deployment (14 Checks)
+## 11. Domain Email DNS & Contact Address Health (6 Checks — Zero Credentials Needed)
 
 | # | Priority | Check Name | What It Verifies |
 | :---: | :---: | :--- | :--- |
-| `80` | **[P0]** | **Authoritative NS delegation & healthy DNS zone** | Domain delegates to active authoritative nameservers and public resolvers (`8.8.8.8`, `1.1.1.1`) return `NOERROR` with valid `A`/`AAAA` records (zero `REFUSED` or `SERVFAIL`). |
-| `81` | **[P0]** | **Zero duplicated domain suffixes in DNS zone (`domain.tld.domain.tld`)** | Relative DNS zone labels (`@`, `www`, `mail`, `_dmarc`, `<selector>._domainkey`) are entered without accidentally duplicating the domain suffix (`example.com.example.com`). |
-| `82` | **[P0]** | **Valid SSL/TLS certificate & unobstructed ACME renewal** | Certificate covers apex + `www` with `>14` days remaining, and `/.well-known/acme-challenge/` is excluded from rewrite rules / symlink restrictions so automated Let's Encrypt / ACME renewals never fail with `403`. |
-| `83` | **[P0]** | **Single-hop `301/308` host & protocol canonicalization** | `http://domain`, `http://www.domain`, and non-canonical `www`/apex variants redirect in **1 direct permanent hop** to the canonical HTTPS origin. |
-| `84` | **[P0]** | **`/index.html` deduplication without redirect loops** | Direct requests to `/index.html` and `/section/index.html` `301`-redirect to clean trailing-slash URLs (`/` and `/section/`) without triggering `DirectoryIndex` loops. |
-| `85` | **[P0]** | **Web server config syntax & directory listing disabled** | Server rules (`.htaccess` / Nginx conf) contain pure ASCII directives (zero homoglyph typos), disable directory indexing (`Options -Indexes` / `autoindex off`), and pass config validation. |
-| `86` | **[P0]** | **Atomic deployment preserving `.well-known/` and data directories** | Deploy scripts create a rollback backup and exclude `/.well-known/`, persistent uploads/form data, and search verification files from clean-wipe overwrites. |
-| `87` | **[P1]** | **DNS propagation verification prior to ACME issuance** | New domains verify global `A`/`AAAA` propagation on `1.1.1.1` / `8.8.8.8` before triggering ACME SSL issuance to avoid Let's Encrypt rate-limit lockouts. |
-| `88` | **[P1]** | **HTTP security headers (`HSTS`, `nosniff`, `Referrer-Policy`)** | HTTPS responses include `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, and `Referrer-Policy: strict-origin-when-cross-origin`. |
-| `89` | **[P1]** | **Tiered `Cache-Control`, compression & asset fingerprinting** | Brotli/Gzip compression enabled; HTML/XML/TXT/JSON use short TTLs (`0–300s`) for instant content updates, while fingerprinted CSS/JS/WebP/WOFF2 assets use 1-year `immutable` caching. |
-| `90` | **[P1]** | **Scanner & dotfile blocking (`.git`, `.env`, `*.bak`, unused `/wp-login.php`)** | Automated vulnerability probes to `/.git/`, `/.env`, `*.bak`, or unused CMS admin endpoints on static sites are rejected cleanly (`403/404`). |
-| `91` | **[P1]** | **Public directory listing disabled (`Index of /`)** | Probing common asset directories (`/assets/`, `/images/`, `/uploads/`, `/wp-content/uploads/`) returns `403/404` or a clean index rather than exposing raw `"Index of /"` file listings. |
-| `92` | **[P1]** | **HTTP compression (`Brotli / Gzip`) & server version hygiene** | Text responses (`text/html`, CSS, JS, JSON, SVG) support `br` or `gzip` compression and response headers avoid leaking vulnerable minor runtime versions (`X-Powered-By`). |
-| `93` | **[P2]** | **Minified production CSS/JS & zero exposed `.map` source maps** | Production stylesheets and JS bundles are minified through the active build pipeline and do not expose full proprietary source trees via publicly downloadable `*.js.map` files. |
+| `89` | **[P0]** | **Valid `MX` records & resolvable mail hostnames** | Public DNS (`8.8.8.8` / `1.1.1.1`) returns valid `MX` records for the apex domain and every declared mail exchange hostname resolves to an active `A`/`AAAA` IP (not `NXDOMAIN`). |
+| `90` | **[P0]** | **Single valid `SPF` (`v=spf1`) record without `+all` open spoofing** | Domain publishes **exactly one** `v=spf1` TXT record (2+ `v=spf1` records trigger an instant SPF `PermError`) ending in `~all` or `-all` (never `+all`). |
+| `91` | **[P1]** | **`DMARC` (`_dmarc`) policy & public `DKIM` selector verification** | `_dmarc.<domain>` publishes a valid `v=DMARC1; p=...` policy and active `DKIM` public keys (`<selector>._domainkey`) resolve cleanly in DNS. |
+| `92` | **[P0]** | **On-page `mailto:` & contact email domain MX validity** | Every email address displayed on the website (`mailto:` links and contact blocks) belongs to a live domain with valid `MX` records (catching domain typos and placeholder addresses). |
+| `93` | **[P1]** | **Optional Owner Self-Check: Inbound contact address delivery** | *(Optional owner check before launching ads — no credentials required by auditor)* Sending 1 external test email to the published contact address (`hello@` / `info@`) arrives cleanly without `550` bounce errors. |
+| `94` | **[P1]** | **Optional Owner Self-Check: Outbound contact-form Inbox placement** | *(Optional owner check before launching ads)* Submitting 1 test inquiry through the site's contact form lands in **Inbox** (not Spam) with `SPF=PASS`, `DKIM=PASS`, and `DMARC=PASS`. |
 
 ---
 
-## 12. Domain Email DNS & Contact Address Health (6 Checks — Zero Credentials Needed)
+## 12. Browser Console, Accessibility & Code Security (3 Checks)
 
 | # | Priority | Check Name | What It Verifies |
 | :---: | :---: | :--- | :--- |
-| `94` | **[P0]** | **Valid `MX` records & resolvable mail hostnames** | Public DNS (`8.8.8.8` / `1.1.1.1`) returns valid `MX` records for the apex domain and every declared mail exchange hostname resolves to an active `A`/`AAAA` IP (not `NXDOMAIN`). |
-| `95` | **[P0]** | **Single valid `SPF` (`v=spf1`) record without `+all` open spoofing** | Domain publishes **exactly one** `v=spf1` TXT record (2+ `v=spf1` records trigger an instant SPF `PermError`) ending in `~all` or `-all` (never `+all`). |
-| `96` | **[P1]** | **`DMARC` (`_dmarc`) policy & public `DKIM` selector verification** | `_dmarc.<domain>` publishes a valid `v=DMARC1; p=...` policy and active `DKIM` public keys (`<selector>._domainkey`) resolve cleanly in DNS. |
-| `97` | **[P0]** | **On-page `mailto:` & contact email domain MX validity** | Every email address displayed on the website (`mailto:` links and contact blocks) belongs to a live domain with valid `MX` records (catching domain typos and placeholder addresses). |
-| `98` | **[P1]** | **Optional Owner Self-Check: Inbound contact address delivery** | *(Optional owner check before launching ads — no credentials required by auditor)* Sending 1 external test email to the published contact address (`hello@` / `info@`) arrives cleanly without `550` bounce errors. |
-| `99` | **[P1]** | **Optional Owner Self-Check: Outbound contact-form Inbox placement** | *(Optional owner check before launching ads)* Submitting 1 test inquiry through the site's contact form lands in **Inbox** (not Spam) with `SPF=PASS`, `DKIM=PASS`, and `DMARC=PASS`. |
-
----
-
-## 13. PageSpeed, Console & Code Security (7 Checks)
-
-| # | Priority | Check Name | What It Verifies |
-| :---: | :---: | :--- | :--- |
-| `100` | **[P0]** | **Zero secrets, API keys, or credentials in code/repo** | Public HTML/JS bundles, config files, and git history contain zero private API keys, SMTP passwords, SSH credentials, or tokens. |
-| `101` | **[P1]** | **Zero DevTools Console errors or Network `4xx/5xx` failures** | Browser Console logs `0` uncaught JS errors and Network panel shows `0` failed (`404/500`) font, script, stylesheet, image, or prefetch requests. |
-| `102` | **[P1]** | **Accessibility compliance (`axe-core` critical = 0)** | Pages include a keyboard skip-link, visible `:focus-visible` outlines, semantic landmarks, and explicit `<label>` associations on all form fields. |
-| `103` | **[P1]** | **PageSpeed Insights (Mobile + Desktop) category scores** | Google PageSpeed Insights achieves green targets: Mobile Performance `>= 90`, Desktop Performance `>= 95`, Accessibility `>= 95`, Best Practices `= 100`, SEO `= 100`. |
-| `104` | **[P1]** | **Core Web Vitals (`LCP < 2.5s`, `CLS < 0.1`, `TBT/INP < 200ms`)** | Above-the-fold LCP element loads eagerly with `fetchpriority="high"`, layout shift is near `0.00` (`width`/`height` + `font-display: swap`), and main-thread blocking stays `< 200ms`. |
-| `105` | **[P1]** | **Zero render-blocking scripts or unoptimized font chains** | Non-critical `<script>` tags use `defer`/`async`, font origins use `<link rel="preconnect">` (or self-hosted preloaded `.woff2`), and unused page scripts are not loaded globally. |
-| `106` | **[P1]** | **Responsive image sizing & total page weight (`< 1.5–2 MB`)** | Zero PageSpeed warnings for oversized images (no `2000px+` originals served into `300px` cards) or legacy raster formats, keeping initial page transfer weight under `1.5–2 MB`. |
+| `95` | **[P0]** | **Zero secrets, API keys, or credentials in code/repo** | Public HTML/JS bundles, config files, and git history contain zero private API keys, SMTP passwords, SSH credentials, or tokens. |
+| `96` | **[P1]** | **Zero Chrome DevTools Console errors or Network `4xx/5xx` failures** | Real Google Chrome DevTools Console logs `0` uncaught JS errors and Network panel shows `0` failed (`404/500`) font, script, stylesheet, image, or prefetch requests. |
+| `97` | **[P1]** | **Accessibility compliance (landmarks, focus & `<label>` bindings)** | Pages include a `<main>` landmark, keyboard skip-link, visible `:focus-visible` outlines, valid `aria-modal` dialogs, and explicit `<label>` / `aria-label` associations on all form fields. |

@@ -15,6 +15,7 @@ TRACKING.csv
 # Local generated brand packs, site audit outputs & Chrome profiles
 social_pack_*/
 .brand_seeder_chrome/
+.prelaunch_auditor_chrome/
 audits/
 audit_output/
 AUDIT_REPORT_*.md

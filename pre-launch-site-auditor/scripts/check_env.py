@@ -6,11 +6,9 @@ Pure Python 3 standard library — works on Windows, macOS, Linux, and WSL2.
 Checks:
   - Python 3.10+ version
   - OS / WSL2 detection (important because 'claude --chrome' requires native OS Chrome)
-  - Desktop Google Chrome / Chromium executable presence
-  - Optional Python 'playwright' package availability (for headless multi-viewport probe)
+  - Desktop Google Chrome / Chromium executable presence (used automatically via visible Chrome CDP)
   - Whether CDP port 127.0.0.1:9222 is currently listening
   - Availability of git, DNS lookup tools (nslookup / dig), and optional claude / npx CLIs
-  - Presence of optional PAGESPEED_API_KEY in environment
 
 Usage:
   python check_env.py [--cdp-port 9222]
@@ -92,7 +90,6 @@ def main() -> int:
     dns_tool = shutil.which("nslookup") or shutil.which("dig")
     claude_cli = shutil.which("claude")
     npx_cli = shutil.which("npx")
-    has_psi_key = bool(os.environ.get("PAGESPEED_API_KEY", "").strip())
 
     recommendations: list[str] = []
     if not py_ok:
@@ -101,15 +98,15 @@ def main() -> int:
         )
     if not chrome_path:
         if sys_name == "Windows":
-            recommendations.append("Optional for live UX checks — install Google Chrome: 'winget install Google.Chrome'")
+            recommendations.append("Install Google Chrome for real multi-viewport & Console checks: 'winget install Google.Chrome'")
         elif sys_name == "Darwin":
-            recommendations.append("Optional for live UX checks — install Google Chrome: 'brew install --cask google-chrome'")
+            recommendations.append("Install Google Chrome for real multi-viewport & Console checks: 'brew install --cask google-chrome'")
         else:
-            recommendations.append("Optional for live UX checks — install Google Chrome or Chromium via your package manager.")
+            recommendations.append("Install Google Chrome or Chromium via your package manager for real multi-viewport & Console checks.")
     if wsl:
         recommendations.append(
-            "WSL2 detected: native 'claude --chrome' extension bridging requires native Windows PowerShell / macOS Terminal. "
-            "Inside WSL2, use Playwright MCP or rely on audit_site.py + optional Python playwright."
+            "WSL2 detected: desktop Chrome CDP and 'claude --chrome' require native Windows PowerShell / macOS Terminal. "
+            "Inside WSL2, install Linux Chromium or run Claude Code from native Windows PowerShell."
         )
 
     report = {
@@ -122,7 +119,6 @@ def main() -> int:
         "python_playwright_installed": playwright_py,
         "cdp_port_checked": args.cdp_port,
         "cdp_port_listening": cdp_listening,
-        "pagespeed_api_key_set": has_psi_key,
         "tools": {
             "git": bool(shutil.which("git")),
             "dns_lookup": os.path.basename(dns_tool) if dns_tool else "google-doh-builtin",
@@ -130,16 +126,16 @@ def main() -> int:
             "npx": bool(npx_cli),
         },
         "browser_options_guidance": {
+            "real_chrome_cdp_builtin": (
+                "viewport_probe.py automatically launches visible desktop Google Chrome over pure-stdlib CDP "
+                "(zero pip/npm packages required) to verify 320-1440px layout, iOS Safari UX, Console, Network & A11y."
+            ),
             "option_1_claude_native_chrome": (
                 "If Claude in Chrome browser tools are active in this session ('claude --chrome' "
-                "with https://claude.ai/chrome), use them directly for interactive 375x812 & 1440x900 UX checks."
+                "with https://claude.ai/chrome), also use them directly in Phase 2 to click mobile drawers, modals & calculators."
             ),
             "option_2_playwright_mcp_or_builtin": (
-                "If Playwright MCP / Chrome DevTools MCP / Antigravity browser agent is active, use it for interactive UX checks."
-            ),
-            "option_3_headless_or_http_only": (
-                "Core 13-section HTTP/DNS/SSL/SEO/Anti-AI/EXIF scanner runs with zero external dependencies; "
-                "if Python 'playwright' is installed, viewport_probe.py runs automatically."
+                "If Playwright MCP / Chrome DevTools MCP / Antigravity browser agent is active, also use it in Phase 2 for interactive clicks."
             ),
         },
         "recommendations": recommendations,

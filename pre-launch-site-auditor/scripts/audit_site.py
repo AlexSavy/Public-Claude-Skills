@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Universal Read-Only Website Error, Anti-AI, SEO/Index, Cannibalization, EXIF/Neural, Server/Mail & PageSpeed Auditor.
+"""Universal Read-Only Pre-Launch Website Error, Anti-AI, UX/Safari, SEO/Schema, EXIF/Neural, Server & Email DNS Auditor.
 
 CMS-agnostic (WordPress, Shopify, Webflow, Next.js, Joomla, Drupal, Static/Custom) and cross-platform
 (Windows, macOS, Linux) Python 3.10+ scanner for Claude Code & Antigravity.
@@ -9,7 +9,7 @@ STRICT READ-ONLY GUARANTEE:
   Writes only diagnostic Markdown and JSON deliverables into `--out-dir`.
 
 Outputs:
-  1. `AUDIT_REPORT_<domain>_<date>.md` — comprehensive 13-section (106-check) diagnostic Markdown report
+  1. `AUDIT_REPORT_<domain>_<date>.md` — comprehensive 12-section (97-check) diagnostic Markdown report
      with embedded Site-Owner & Developer Reference Explanations (Why It Matters + CMS-Agnostic How-To-Fix)
   2. `FIX_SPEC_<domain>_<date>.md`     — prioritized engineering ticket specification (`P0` -> `P1` -> `WARN`)
   3. `audit_data_<domain>_<date>.json` — structured machine-readable findings
@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import argparse
 import collections
-import csv
 import datetime as dt
 import json
 import math
@@ -184,24 +183,6 @@ class NoRedirectHandler(urllib.request.HTTPRedirectHandler):
         return fp
 
     http_error_302 = http_error_303 = http_error_307 = http_error_308 = http_error_301
-
-
-def load_optional_env_file() -> None:
-    """Load PAGESPEED_API_KEY from local .env.pagespeed if present and not already set."""
-    if os.environ.get("PAGESPEED_API_KEY"):
-        return
-    for candidate in (pathlib.Path.cwd() / ".env.pagespeed", pathlib.Path.cwd() / ".env"):
-        if candidate.is_file():
-            try:
-                for line in candidate.read_text(encoding="utf-8", errors="ignore").splitlines():
-                    s = line.strip()
-                    if s.startswith("PAGESPEED_API_KEY="):
-                        val = s.split("=", 1)[1].strip().strip('"').strip("'")
-                        if val:
-                            os.environ["PAGESPEED_API_KEY"] = val
-                            return
-            except Exception:
-                pass
 
 
 def http_fetch(
@@ -718,49 +699,6 @@ def parse_ico_sizes(raw: bytes) -> list[tuple[int, int]]:
     return sizes
 
 
-def fetch_pagespeed(url: str, strategy: str = "mobile", api_key: str = "") -> dict:
-    params = [
-        ("url", url),
-        ("strategy", strategy),
-        ("category", "PERFORMANCE"),
-        ("category", "ACCESSIBILITY"),
-        ("category", "BEST_PRACTICES"),
-        ("category", "SEO"),
-    ]
-    if api_key:
-        params.append(("key", api_key))
-    api_url = "https://www.googleapis.com/pagespeedonline/v5/runPagespeed?" + urllib.parse.urlencode(params)
-    r = http_fetch(api_url, timeout=55.0, max_bytes=8_000_000)
-    if r["status"] != 200 or not r["body"]:
-        return {"ok": False, "status": r["status"], "error": r["error"] or f"HTTP {r['status']}"}
-    try:
-        d = json.loads(r["body"].decode("utf-8", errors="replace"))
-        lhr = d.get("lighthouseResult", {})
-        cats = lhr.get("categories", {})
-        auds = lhr.get("audits", {})
-        scores = {k: round((v.get("score") or 0) * 100) for k, v in cats.items()}
-        return {
-            "ok": True,
-            "scores": scores,
-            "lcp": auds.get("largest-contentful-paint", {}).get("displayValue", "-"),
-            "lcp_num_ms": auds.get("largest-contentful-paint", {}).get("numericValue", 0),
-            "cls": auds.get("cumulative-layout-shift", {}).get("displayValue", "-"),
-            "cls_num": auds.get("cumulative-layout-shift", {}).get("numericValue", 0),
-            "tbt": auds.get("total-blocking-time", {}).get("displayValue", "-"),
-            "tbt_num_ms": auds.get("total-blocking-time", {}).get("numericValue", 0),
-            "fcp": auds.get("first-contentful-paint", {}).get("displayValue", "-"),
-            "total_byte_weight": auds.get("total-byte-weight", {}).get("displayValue", "-"),
-            "total_bytes": auds.get("total-byte-weight", {}).get("numericValue", 0),
-            "render_blocking_cnt": len(auds.get("render-blocking-resources", {}).get("details", {}).get("items", [])),
-            "unsized_images_cnt": len(auds.get("unsized-images", {}).get("details", {}).get("items", [])),
-            "offscreen_images_cnt": len(auds.get("offscreen-images", {}).get("details", {}).get("items", [])),
-            "modern_img_cnt": len(auds.get("modern-image-formats", {}).get("details", {}).get("items", [])),
-            "resp_img_cnt": len(auds.get("uses-responsive-images", {}).get("details", {}).get("items", [])),
-        }
-    except Exception as e:
-        return {"ok": False, "status": r["status"], "error": str(e)}
-
-
 class AuditCollector:
     def __init__(self, target_url: str):
         parsed = urllib.parse.urlparse(target_url if "://" in target_url else f"https://{target_url}")
@@ -771,9 +709,8 @@ class AuditCollector:
         self.detected_cms = "Custom / Static HTML"
         self.findings: list[dict] = []
         self.exif_records: list[dict] = []
-        self.cannibal_pairs: list[dict] = []
+        self.title_overlap_pairs: list[dict] = []
         self.anti_ai_pages: list[dict] = []
-        self.pagespeed: dict = {}
         self.viewport_results: dict = {}
         self.crawled_pages: dict[str, dict] = {}
 
@@ -824,45 +761,15 @@ def detect_cms_signature(raw_html: str, headers: dict) -> str:
     return "Static / Custom Web Stack"
 
 
-def parse_gsc_cannibalization(csv_path: pathlib.Path) -> list[dict]:
-    by_q: dict[str, list[tuple[float, float, str]]] = collections.defaultdict(list)
-    with open(csv_path, encoding="utf-8-sig") as f:
-        for r in csv.DictReader(f):
-            q = r.get("Query") or r.get("query") or r.get("Top queries") or ""
-            p = r.get("Page") or r.get("page") or r.get("Pages") or ""
-            imp_s = (r.get("Impressions") or r.get("impressions") or "0").replace(",", "")
-            clk_s = (r.get("Clicks") or r.get("clicks") or "0").replace(",", "")
-            try:
-                imp, clk = float(imp_s), float(clk_s)
-            except ValueError:
-                continue
-            if q and p and imp >= 10:
-                by_q[q].append((imp, clk, p))
-    hits = []
-    for q, rows in sorted(by_q.items(), key=lambda x: -sum(i[0] for i in x[1])):
-        if len(rows) > 1:
-            rows.sort(reverse=True)
-            tot = sum(i[0] for i in rows)
-            share2 = rows[1][0] / tot * 100.0
-            if share2 >= 15.0:
-                hits.append({
-                    "query": q,
-                    "total_impressions": int(tot),
-                    "second_url_share_pct": round(share2, 1),
-                    "pages": [{"url": p, "impressions": int(imp), "clicks": int(clk)} for imp, clk, p in rows[:4]],
-                })
-    return hits
-
-
 def run_audit(args) -> AuditCollector:
-    load_optional_env_file()
     ac = AuditCollector(args.url)
     host = ac.host
     apex = ac.apex_host
     origin = ac.origin
 
-    print(f"[1/7] Checking DNS, SSL/TLS, canonical redirects, and security headers for {origin} ...")
-    # --- DNS & Mail DNS (Sections 11 & 12) ---
+    print(f"[1/5] Checking DNS, SSL/TLS, canonical redirects, and security headers for {origin} ...")
+    # --- DNS & Mail DNS (Sections 10 & 11) ---
+    sec10 = "10. Server, DNS, SSL & Deployment"
     dns_a = doh_resolve(host, "A")
     dns_ns = doh_resolve(apex, "NS")
     a_ips = [ans.get("data") for ans in dns_a.get("Answer", []) if ans.get("type") == 1]
@@ -871,11 +778,11 @@ def run_audit(args) -> AuditCollector:
     double_ips = [ans.get("data") for ans in dns_double.get("Answer", []) if ans.get("type") == 1]
 
     if dns_a.get("Status") == 0 and a_ips:
-        ac.add("11. Server, DNS, SSL & Deployment", "P0", "OK",
+        ac.add(sec10, "P0", "OK",
                "Authoritative DNS resolution & nameservers",
                f"A records: {', '.join(a_ips)} | NS: {', '.join(ns_list) or '-'}")
     else:
-        ac.add("11. Server, DNS, SSL & Deployment", "P0", "FAIL",
+        ac.add(sec10, "P0", "FAIL",
                "Authoritative DNS resolution & nameservers",
                f"DNS failure Status={dns_a.get('Status')}, A={a_ips}, NS={ns_list}",
                "Unhealthy DNS zones or mismatched nameserver delegations cause intermittent outages and immediate Googlebot crawl failures.",
@@ -883,19 +790,19 @@ def run_audit(args) -> AuditCollector:
                "Public resolvers (8.8.8.8 and 1.1.1.1) consistently return the production server A/AAAA records.")
 
     if double_ips:
-        ac.add("11. Server, DNS, SSL & Deployment", "P0", "WARN",
+        ac.add(sec10, "P0", "WARN",
                "Duplicated apex domain check in DNS zone (domain.tld.domain.tld)",
                f"{apex}.{apex} resolved to {double_ips} (indicates either wildcard DNS or accidental duplicated domain suffix in DNS panel entries).",
                "Many hosting DNS panels automatically append the domain name when a trailing dot is omitted, breaking mail/DKIM/verification records into domain.com.domain.com.",
                "Inspect your DNS zone table (Cloudflare / cPanel / VPS DNS manager): replace full domain names in relative host fields with relative labels ('@', 'www', 'mail', '_dmarc', 'default._domainkey') or add a trailing dot.",
                "No unintended records exist under <domain>.<domain>.")
     else:
-        ac.add("11. Server, DNS, SSL & Deployment", "P0", "OK",
+        ac.add(sec10, "P0", "OK",
                "No duplicated apex domain suffix in DNS zone",
                f"{apex}.{apex} returns NXDOMAIN as expected.")
 
-    # External Email DNS checks (Section 12 — zero credentials required)
-    sec12 = "12. Domain Email DNS & Contact Address Health"
+    # External Email DNS checks (Section 11 — zero credentials required)
+    sec11 = "11. Domain Email DNS & Contact Address Health"
     mx_res = doh_resolve(apex, "MX")
     mx_records = [ans.get("data", "") for ans in mx_res.get("Answer", []) if ans.get("type") == 15]
     txt_res = doh_resolve(apex, "TXT")
@@ -940,19 +847,19 @@ def run_audit(args) -> AuditCollector:
         mail_missing.append("DKIM (common selectors)")
 
     if not mail_missing and not mx_host_dead and not spf_errors:
-        ac.add(sec12, "P0", "OK",
+        ac.add(sec11, "P0", "OK",
                "Public email authentication DNS (MX host resolution, single SPF, DKIM, DMARC)",
                f"MX: {mx_records[0]} | SPF: {spf_list[0][:70]} | DMARC: {dmarc_list[0][:60]} | DKIM selectors: {[s for s, _ in dkim_found]}")
     else:
         is_hard_fail = bool(mx_host_dead or spf_errors or "MX" in mail_missing or "SPF (v=spf1)" in mail_missing)
-        ac.add(sec12, "P0" if is_hard_fail else "P1", "FAIL" if is_hard_fail else "WARN",
+        ac.add(sec11, "P0" if is_hard_fail else "P1", "FAIL" if is_hard_fail else "WARN",
                "Public email authentication DNS (MX, single SPF, DKIM, DMARC)",
                f"Missing/undetected: {mail_missing or 'none'} | SPF errors: {spf_errors or 'none'} | MX host errors: {mx_host_dead or 'none'}",
                "Broken MX targets, duplicate `v=spf1` records (`PermError`), or missing SPF/DKIM/DMARC records cause Gmail/Outlook to reject contact-form emails (550-5.7.26) or allow domain spoofing.",
                "Publish valid `MX` records pointing to a resolvable mail host, merge SPF into **one** `TXT v=spf1 ... ~all` record, configure 2048-bit `DKIM`, and add `TXT _dmarc` (`v=DMARC1; p=none;` or `quarantine`/`reject`).",
                "MX, single SPF, DKIM, and DMARC resolve cleanly on public DNS (8.8.8.8 / 1.1.1.1).")
 
-    ac.add(sec12, "P2", "INFO",
+    ac.add(sec11, "P2", "INFO",
            "Optional owner self-check before paid traffic: 1 test contact-form submission",
            "External email DNS was verified automatically without requiring mailbox credentials. Before launching ads, send 1 test inquiry via your contact form to confirm it lands in Inbox (not Spam).",
            "Informational pre-launch reminder only (no mailbox access needed by this auditor).")
@@ -960,11 +867,11 @@ def run_audit(args) -> AuditCollector:
     # SSL check
     ssl_info = inspect_ssl_cert(host)
     if ssl_info["valid"] and ssl_info["days_left"] >= 14:
-        ac.add("11. Server, DNS, SSL & Deployment", "P0", "OK",
+        ac.add(sec10, "P0", "OK",
                "HTTPS SSL/TLS certificate validity & expiration window",
                f"Issuer: {ssl_info['issuer']} | Valid for {ssl_info['days_left']} more days (until {ssl_info['not_after']})")
     else:
-        ac.add("11. Server, DNS, SSL & Deployment", "P0", "FAIL",
+        ac.add(sec10, "P0", "FAIL",
                "HTTPS SSL/TLS certificate validity & expiration window",
                f"SSL issue: valid={ssl_info['valid']}, days_left={ssl_info['days_left']}, error={ssl_info['error']}",
                "Expired, self-signed, or hostname-mismatched certificates trigger full-screen browser security warnings and halt search indexing.",
@@ -987,11 +894,11 @@ def run_audit(args) -> AuditCollector:
         bad_redirects.append(f"{label}: {chain_str}")
 
     if not bad_redirects:
-        ac.add("11. Server, DNS, SSL & Deployment", "P0", "OK",
+        ac.add(sec10, "P0", "OK",
                "Single-hop 301/308 canonical redirects (HTTP, www/non-www, /index.html)",
                "All protocol, host, and /index.html variants redirect in 1 permanent hop to the canonical HTTPS URL.")
     else:
-        ac.add("11. Server, DNS, SSL & Deployment", "P0", "FAIL",
+        ac.add(sec10, "P0", "FAIL",
                "Single-hop 301/308 canonical redirects (HTTP, www/non-www, /index.html)",
                " ; ".join(bad_redirects),
                "Multi-hop redirect chains, 302 temporary redirects, or live /index.html duplicates split PageRank and cause duplicate-host indexing in Google.",
@@ -1013,11 +920,11 @@ def run_audit(args) -> AuditCollector:
         missing_sec_hdrs.append("Referrer-Policy")
 
     if not missing_sec_hdrs:
-        ac.add("11. Server, DNS, SSL & Deployment", "P1", "OK",
+        ac.add(sec10, "P1", "OK",
                "HTTP security response headers (HSTS, X-Content-Type-Options, Referrer-Policy)",
                f"HSTS={hdrs.get('strict-transport-security')[:40]} | nosniff=OK | Referrer-Policy={hdrs.get('referrer-policy')}")
     else:
-        ac.add("11. Server, DNS, SSL & Deployment", "P1", "FAIL",
+        ac.add(sec10, "P1", "FAIL",
                "HTTP security response headers (HSTS, X-Content-Type-Options, Referrer-Policy)",
                f"Missing headers: {', '.join(missing_sec_hdrs)}",
                "Missing baseline HTTP security headers expose visitors to protocol downgrade attacks, MIME-sniffing exploits, and full URL leakage in cross-origin referrers.",
@@ -1038,7 +945,7 @@ def run_audit(args) -> AuditCollector:
         if dr["status"] == 200 and "<title>index of /" in dtxt.lower():
             dir_listings.append(dp_probe)
     if dir_listings:
-        ac.add("11. Server, DNS, SSL & Deployment", "P1", "FAIL",
+        ac.add(sec10, "P1", "FAIL",
                "Public directory indexing disabled ('Index of /')",
                f"Open directory listings exposed on: {', '.join(dir_listings)}",
                "Exposed 'Index of /' directory listings allow scrapers and attackers to enumerate every uploaded media file and internal asset.",
@@ -1091,13 +998,14 @@ def run_audit(args) -> AuditCollector:
                "Remove catch-all homepage redirects for missing URLs and configure a real HTTP 404 response (`ErrorDocument 404 /404.html` in Apache, `try_files $uri $uri/ =404;` in Nginx, or native CMS 404 routing).",
                "Any non-existent URL returns an actual HTTP 404 status code.")
 
-    # --- robots.txt, llms.txt & Bot WAF Probes (Section 10) ---
-    print("[2/7] Auditing robots.txt, llms.txt, and Googlebot / Bingbot / AI-search crawler access ...")
+    # --- robots.txt, llms.txt & Bot WAF Probes (Section 9) ---
+    sec9 = "9. robots.txt, llms.txt & AI Crawlers"
+    print("[2/5] Auditing robots.txt, llms.txt, and Googlebot / Bingbot / AI-search crawler access ...")
     rob_resp = http_fetch(f"{origin}/robots.txt", follow_redirects=False)
     rob_txt = rob_resp["body"].decode("utf-8", errors="replace") if rob_resp["status"] == 200 else ""
     disallowed_prefixes: list[str] = []
     if rob_resp["status"] != 200:
-        ac.add("10. robots.txt, llms.txt & AI Crawlers", "P0", "FAIL",
+        ac.add(sec9, "P0", "FAIL",
                "Availability and baseline rules of /robots.txt",
                f"/robots.txt returned HTTP {rob_resp['status']}",
                "A missing or broken `/robots.txt` prevents crawlers from discovering your XML Sitemap and leaves internal utility routes exposed.",
@@ -1118,25 +1026,25 @@ def run_audit(args) -> AuditCollector:
                     disallowed_prefixes.append(dp)
 
         if blocks_all or not has_own_sitemap or foreign_sitemaps:
-            ac.add("10. robots.txt, llms.txt & AI Crawlers", "P0", "FAIL",
+            ac.add(sec9, "P0", "FAIL",
                    "Production /robots.txt crawl rules & Sitemap domain match",
                    f"Global Disallow:/ = {blocks_all} | Own Sitemap declared = {has_own_sitemap} | Foreign Sitemaps = {foreign_sitemaps}",
                    "A leftover `Disallow: /` completely deindexes the site, while missing or foreign `Sitemap:` URLs point crawlers to the wrong domain.",
                    "Remove global `Disallow: /` on production and declare `Sitemap: https://<your-domain>/sitemap.xml` with zero staging or old-template domains.",
                    "`/robots.txt` permits crawling and references only the canonical domain's XML sitemap.")
         else:
-            ac.add("10. robots.txt, llms.txt & AI Crawlers", "P0", "OK",
+            ac.add(sec9, "P0", "OK",
                    "Availability and baseline rules of /robots.txt",
                    "200 OK, own-domain Sitemap declared, no global Disallow block.")
 
         ai_bots_mentioned = [b for b in ("OAI-SearchBot", "ChatGPT-User", "PerplexityBot", "Claude-SearchBot") if b.lower() in rob_txt.lower()]
         has_content_signal = "content-signal" in rob_txt.lower()
         if len(ai_bots_mentioned) >= 2:
-            ac.add("10. robots.txt, llms.txt & AI Crawlers", "P1", "OK",
+            ac.add(sec9, "P1", "OK",
                    "AI search citation bot rules & Content-Signal policy in robots.txt",
                    f"Explicitly listed AI bots: {', '.join(ai_bots_mentioned)} | Content-Signal present: {'yes' if has_content_signal else 'no'}")
         else:
-            ac.add("10. robots.txt, llms.txt & AI Crawlers", "P1", "WARN",
+            ac.add(sec9, "P1", "WARN",
                    "Explicit AI search citation bot rules & Content-Signal in robots.txt",
                    f"Explicit AI bots listed: {ai_bots_mentioned or 'none'} | Content-Signal: {'present' if has_content_signal else 'absent'}",
                    "Explicitly permitting AI search crawlers (`OAI-SearchBot`, `ChatGPT-User`, `PerplexityBot`, `Claude-SearchBot`, `Applebot`) while blocking aggressive junk scrapers (`Bytespider`, `MJ12bot`, `BLEXBot`) protects server resources without losing ChatGPT/Perplexity citations.",
@@ -1156,18 +1064,18 @@ def run_audit(args) -> AuditCollector:
             llms_bad.append(f"{lp} -> HTTP {lr['status']} (Content-Type: {ct or '-'})")
 
     if not llms_bad:
-        ac.add("10. robots.txt, llms.txt & AI Crawlers", "P1", "OK",
+        ac.add(sec9, "P1", "OK",
                "Presence and plain-text delivery of /llms.txt & /llms-full.txt",
                " ; ".join(llms_results))
     elif llms_results:
-        ac.add("10. robots.txt, llms.txt & AI Crawlers", "P1", "WARN",
+        ac.add(sec9, "P1", "WARN",
                "Partial /llms.txt & /llms-full.txt coverage",
                f"Live: {', '.join(llms_results)} | Missing/invalid: {', '.join(llms_bad)}",
                "`/llms.txt` and `/llms-full.txt` provide structured entity and page summaries for LLM retrieval agents.",
                "Publish the missing `/llms-full.txt` (or `/llms.txt`) at the webroot with `Content-Type: text/plain; charset=utf-8`.",
                "Both `/llms.txt` and `/llms-full.txt` return `200 OK` (`text/plain`).")
     else:
-        ac.add("10. robots.txt, llms.txt & AI Crawlers", "P1", "WARN",
+        ac.add(sec9, "P1", "WARN",
                "Presence and plain-text delivery of /llms.txt & /llms-full.txt",
                " ; ".join(llms_bad),
                "`/llms.txt` helps AI answer engines (ChatGPT, Claude, Perplexity) quickly map your brand entity, core offerings, and canonical URLs without HTML noise.",
@@ -1200,7 +1108,7 @@ def run_audit(args) -> AuditCollector:
                "Requests with Googlebot, Bingbot, and OAI-SearchBot User-Agents receive clean HTML/XML (`200 OK`).")
 
     # --- Sitemap & Full Crawl ---
-    print("[3/7] Parsing sitemap.xml, crawling pages, and running Anti-AI text/formatting/code forensics ...")
+    print("[3/5] Parsing sitemap.xml, crawling pages, and running Anti-AI text/formatting/code forensics ...")
     sm_urls: list[str] = []
     sm_lastmods: list[str] = []
     sm_resp = http_fetch(f"{origin}/sitemap.xml")
@@ -1251,7 +1159,7 @@ def run_audit(args) -> AuditCollector:
                "Missing or unreachable XML Sitemap (/sitemap.xml)",
                f"/sitemap.xml returned HTTP {sm_resp['status']}",
                "Without an XML sitemap, search engines discover deep or updated pages significantly slower.",
-               "Enable XML sitemaps in your CMS (Yoast / Rank Math / WordPress core, Shopify/Webflow auto-sitemap, Next.js `sitemap.ts`, or Joomla SEO plugin) and declare it in `/robots.txt` and Google Search Console.",
+               "Enable XML sitemaps in your CMS (Yoast / Rank Math / WordPress core, Shopify/Webflow auto-sitemap, Next.js `sitemap.ts`, or Joomla SEO plugin) and declare it in `/robots.txt`.",
                "`/sitemap.xml` returns `200 OK` with canonical indexable URLs.")
 
     dedup_sm = list(dict.fromkeys(sm_urls))
@@ -1680,7 +1588,7 @@ def run_audit(args) -> AuditCollector:
                "HTML meta robots and HTTP X-Robots-Tag headers allow indexing across all checked pages.")
 
     if disallow_noindex_conflicts:
-        ac.add("10. robots.txt, llms.txt & AI Crawlers", "P1", "FAIL",
+        ac.add(sec9, "P1", "FAIL",
                "Simultaneous robots.txt Disallow + HTML meta noindex conflict",
                f"Conflicting pages: {', '.join(disallow_noindex_conflicts[:8])}",
                "When a URL is blocked by `Disallow` in `robots.txt`, Googlebot cannot fetch the page to see its `<meta name=\"robots\" content=\"noindex\">` tag — leaving stale URLs stuck in search results.",
@@ -1773,8 +1681,7 @@ def run_audit(args) -> AuditCollector:
                "Output `og:title`, `og:description`, `og:url`, `og:site_name`, `og:image` (1200x630px), and `twitter:card` (`summary_large_image`) on all public pages.",
                "All content pages expose complete OpenGraph and Twitter Card tags.")
 
-    # --- Section 9: Index Analysis & Cannibalization ---
-    print("[4/7] Running Index Readiness & On-Page / GSC Keyword Cannibalization Matrix ...")
+    # --- On-Page Title & H1 Uniqueness Check across crawled pages (Section 8 #64) ---
     content_entries = [(p, d) for p, d in ac.crawled_pages.items() if not legal_slug_rx.search(p)]
     for i in range(len(content_entries)):
         for j in range(i + 1, len(content_entries)):
@@ -1787,7 +1694,7 @@ def run_audit(args) -> AuditCollector:
             t_sim = jaccard_sim(a["title_tok"], b["title_tok"])
             h_sim = jaccard_sim(a["h1_tok"], b["h1_tok"])
             if t_exact or h_exact or t_sim >= 0.60 or h_sim >= 0.60:
-                ac.cannibal_pairs.append({
+                ac.title_overlap_pairs.append({
                     "page_a": p1,
                     "page_b": p2,
                     "title_a": a["title"],
@@ -1799,43 +1706,21 @@ def run_audit(args) -> AuditCollector:
                     "exact_dup": t_exact or h_exact,
                 })
 
-    if ac.cannibal_pairs:
+    if ac.title_overlap_pairs:
         preview = "; ".join(
             f"{c['page_a']} <-> {c['page_b']} (Title {c['title_sim_pct']}%, H1 {c['h1_sim_pct']}%)"
-            for c in ac.cannibal_pairs[:6]
+            for c in ac.title_overlap_pairs[:6]
         )
-        ac.add("9. Index Analysis & Cannibalization", "P0", "FAIL",
-               "On-Page Title & H1 keyword cannibalization across same-language URLs",
-               f"Detected {len(ac.cannibal_pairs)} page pair(s) with >=60% keyword overlap: {preview}",
-               "When two pages on the same domain target overlapping Title/H1 keywords, Google splits impressions and backlinks between them, causing ranking volatility ('SERP flip-flopping').",
-               "Enforce `1 search intent = 1 canonical URL`: either differentiate the competing pages' Titles, H1s, and internal anchor text toward distinct sub-intents, or consolidate the weaker duplicate via a 301 redirect into the primary page.",
-               "Pairwise significant keyword overlap in `Title` and `H1` between same-language pages is `< 60%` with zero duplicate intents.")
+        ac.add("8. Indexing Readiness, Meta & Schema.org", "P1", "WARN",
+               "Duplicate or heavily overlapping On-Page Title & H1 tags across same-language URLs",
+               f"Detected {len(ac.title_overlap_pairs)} page pair(s) with >=60% Title/H1 overlap: {preview}",
+               "Duplicate or near-identical `<title>` and `<h1>` tags across multiple pages make it harder for search engines and users to distinguish each URL's primary topic.",
+               "Give every indexable page a distinct `<title>` and `<h1>` reflecting its unique sub-topic, or consolidate redundant duplicate pages via a 301 redirect.",
+               "Pairwise keyword overlap in `Title` and `H1` between same-language pages stays `< 60%` with zero exact duplicates.")
     else:
-        ac.add("9. Index Analysis & Cannibalization", "P0", "OK",
-               "Zero On-Page Title & H1 keyword cannibalization",
+        ac.add("8. Indexing Readiness, Meta & Schema.org", "P1", "OK",
+               "Unique On-Page Title & H1 focus across crawled content pages",
                f"Compared {len(content_entries)} content page(s) — zero duplicate or >=60% overlapping Title/H1 pairs detected.")
-
-    if args.gsc_csv and pathlib.Path(args.gsc_csv).exists():
-        gsc_hits = parse_gsc_cannibalization(pathlib.Path(args.gsc_csv))
-        if gsc_hits:
-            prev_gsc = "; ".join(f"'{h['query']}' ({len(h['pages'])} URLs, 2nd URL takes {h['second_url_share_pct']}%)" for h in gsc_hits[:5])
-            ac.add("9. Index Analysis & Cannibalization", "P0", "FAIL",
-                   "Live Google Search Console query cannibalization (1 query -> 2+ URLs)",
-                   f"Found {len(gsc_hits)} query cluster(s) splitting impressions: {prev_gsc}",
-                   "Impression splitting (>15% on a secondary URL) indicates Google cannot decide which page is authoritative for that query.",
-                   "Consolidate competing content into the primary ranking URL + 301-redirect the secondary page, or re-anchor internal links and headings to separate their intents clearly.",
-                   "In GSC Performance, the primary target URL captures >85% of impressions for its core query.")
-        else:
-            ac.add("9. Index Analysis & Cannibalization", "P0", "OK",
-                   "Zero GSC query cannibalization in supplied export",
-                   "No queries showed >=15% impression splitting across multiple URLs.")
-    else:
-        ac.add("9. Index Analysis & Cannibalization", "P0", "MANUAL",
-               "Live Google index audit (`site:` & GSC Pages) for Index Bloat, Index Gap & SERP cannibalization",
-               f"Check live SERP & GSC: `site:{host}`, `site:{host} inurl:www`, `site:{host} -inurl:https`, and `site:{host} (inurl:tag OR inurl:page OR inurl:filter)` vs `{len(sm_urls) or len(ac.crawled_pages)}` sitemap URLs.",
-               "Comparing live indexed URLs against `sitemap.xml` uncovers Index Bloat (tag archives, `?filter=` parameters, old staging URLs) or Index Gaps ('Crawled - currently not indexed').",
-               "Run live `site:` searches (or inspect GSC -> Indexing -> Pages) to verify that indexed count matches `sitemap.xml` and that 'Duplicate, Google chose different canonical than user' is 0.",
-               "Live Google index count aligns with `sitemap.xml` with zero junk parameter/archive bloat.")
 
     # Orphan pages in <main>
     orphans = [
@@ -1901,15 +1786,16 @@ def run_audit(args) -> AuditCollector:
                "Form safety (zero unexpected password fields or pre-checked consent checkboxes)",
                "Public forms contain 0 unexpected password fields and 0 pre-checked checkboxes.")
 
+    sec12 = "12. Browser Console, Accessibility & Code Security"
     if secret_leaks:
-        ac.add("13. PageSpeed, Console & Code Security", "P0", "FAIL",
+        ac.add(sec12, "P0", "FAIL",
                "Exposed private API keys or secret tokens in public HTML/JS",
                "; ".join(secret_leaks[:5]),
                "Private API keys embedded in client-side HTML/JS can be scraped in seconds, leading to unauthorized billing and data theft.",
                "Revoke and rotate the exposed credentials immediately, move API calls to a server-side endpoint, and load secrets strictly from gitignored environment variables.",
                "Zero private API keys or secret tokens appear in public HTML/JS bundles.")
     else:
-        ac.add("13. PageSpeed, Console & Code Security", "P0", "OK",
+        ac.add(sec12, "P0", "OK",
                "Zero private API keys or secret tokens in crawled HTML",
                "No exposed secret tokens detected in public HTML.")
 
@@ -1964,14 +1850,14 @@ def run_audit(args) -> AuditCollector:
             if not checked_mail_domains[mdom]:
                 bad_mailtos.append(f"{addr} -> domain '{mdom}' has NO MX records (on {found_p})")
         if bad_mailtos:
-            ac.add(sec12, "P0", "FAIL",
+            ac.add(sec11, "P0", "FAIL",
                    "On-page mailto: contact email domain MX validity",
                    "; ".join(bad_mailtos[:5]),
                    "Publishing a contact email on a domain without MX records (or with a domain typo) causes all customer emails to bounce immediately.",
                    "Fix the email domain typo on your contact links or configure valid `MX` records for that domain.",
                    "Every `mailto:` address displayed on the site belongs to a domain with live `MX` records.")
         else:
-            ac.add(sec12, "P1", "OK",
+            ac.add(sec11, "P1", "OK",
                    "On-page mailto: contact email domain MX validity",
                    f"Verified {len(mailto_emails)} published `mailto:` address(es) — all domains have active MX records.")
 
@@ -1992,7 +1878,7 @@ def run_audit(args) -> AuditCollector:
                f"/favicon.ico returns 200 OK {f'(ICO sizes: {ico_sizes})' if ico_sizes else ''}.")
 
     # --- Section 4 & Item 56: Read-Only EXIF, XMP, C2PA, Neural & Raw AI Dimensions Audit ---
-    print(f"[5/7] Running Read-Only binary inspection of images for EXIF, C2PA/AI signatures & raw generator dimensions ({min(len(raster_assets), args.max_images)} files) ...")
+    print(f"[4/5] Running Read-Only binary inspection of images for EXIF, C2PA/AI signatures & raw generator dimensions ({min(len(raster_assets), args.max_images)} files) ...")
     broken_images = []
     ai_neural_images = []
     raw_ai_dim_images = []
@@ -2034,6 +1920,14 @@ def run_audit(args) -> AuditCollector:
         ac.add("4. Fonts, Media, Icons & Read-Only EXIF", "P1", "OK",
                "Image integrity, explicit width/height attributes & LCP loading priority",
                f"Verified {len(ac.exif_records)} image asset(s) — all return 200 OK with proper dimensions and loading priority.")
+
+    if oversize_images:
+        ac.add("4. Fonts, Media, Icons & Read-Only EXIF", "P1", "WARN",
+               "Heavy raster image assets (>450 KB)",
+               f"Oversized images ({len(oversize_images)}): {oversize_images[:6]}",
+               "Heavy unoptimized raster images slow initial rendering on mobile networks.",
+               "Compress large visuals (<200–300 KB) into WebP/AVIF and serve responsive `srcset` dimensions.",
+               "All primary editorial/UI raster images stay under 300–450 KB.")
 
     # Item 33: AI / Neural markers highlight (Read-Only!)
     if ai_neural_images:
@@ -2182,71 +2076,25 @@ def run_audit(args) -> AuditCollector:
                "External citation liveness, trust-badge integrity & Title/Footer year consistency",
                f"Verified {min(len(external_ref_urls), 15)} external reference link(s) — zero dead/hallucinated URLs or year conflicts.")
 
-    # --- Section 13: Google PageSpeed Insights API ---
-    if not args.skip_pagespeed:
-        print("[6/7] Querying Google PageSpeed Insights API (Mobile + Desktop) ...")
-        api_key = os.environ.get("PAGESPEED_API_KEY", "")
-        for strat in ("mobile", "desktop"):
-            ps = fetch_pagespeed(f"{origin}/", strategy=strat, api_key=api_key)
-            ac.pagespeed[strat] = ps
-        mob = ac.pagespeed.get("mobile", {})
-        dsk = ac.pagespeed.get("desktop", {})
-        if mob.get("ok"):
-            ms = mob["scores"]
-            ds = dsk.get("scores", {}) if dsk.get("ok") else {}
-            min_perf_ok = ms.get("performance", 0) >= 90 and (not ds or ds.get("performance", 0) >= 95)
-            cwv_ok = mob.get("lcp_num_ms", 0) <= 2500 and mob.get("cls_num", 0) <= 0.1 and mob.get("tbt_num_ms", 0) <= 200
-            ac.add(
-                "13. PageSpeed, Console & Code Security",
-                "P1",
-                "OK" if (min_perf_ok and cwv_ok) else "FAIL",
-                "Google PageSpeed Insights (Mobile + Desktop) & Core Web Vitals",
-                f"Mobile: Perf={ms.get('performance')}, A11y={ms.get('accessibility')}, BP={ms.get('best-practices')}, SEO={ms.get('seo')} "
-                f"(LCP={mob['lcp']}, CLS={mob['cls']}, TBT={mob['tbt']}, Weight={mob['total_byte_weight']}, Render-blocking={mob['render_blocking_cnt']}) | "
-                f"Desktop: Perf={ds.get('performance', '-')}, LCP={dsk.get('lcp', '-')}",
-                "Core Web Vitals (`LCP < 2.5s`, `CLS < 0.1`, `INP/TBT < 200ms`) directly impact Google Search rankings and mobile bounce rates.",
-                "Eliminate render-blocking CSS/JS (`defer` non-critical scripts, inline critical CSS, preconnect/preload `.woff2` fonts), serve responsive WebP/AVIF images, and prioritize the LCP hero asset.",
-                "PageSpeed Mobile Performance >= 90, Desktop >= 95, LCP < 2.5s, CLS < 0.1, TBT < 200ms."
-            )
-            if oversize_images or mob.get("resp_img_cnt", 0) > 0 or mob.get("modern_img_cnt", 0) > 0:
-                ac.add(
-                    "13. PageSpeed, Console & Code Security",
-                    "P1",
-                    "WARN",
-                    "Image payload & responsive sizing optimization",
-                    f"Assets >450 KB ({len(oversize_images)}): {oversize_images[:5]} | PSI responsive-size warnings: {mob.get('resp_img_cnt', 0)} | Legacy format warnings: {mob.get('modern_img_cnt', 0)}",
-                    "Oversized raster images dominate mobile download time and delay Largest Contentful Paint.",
-                    "Compress heavy visuals (<200–300 KB) into WebP/AVIF and generate `srcset` sizes matching actual rendered container widths.",
-                    "Zero oversized image warnings in PageSpeed Insights."
-                )
-        else:
-            ac.add(
-                "13. PageSpeed, Console & Code Security",
-                "P1",
-                "MANUAL",
-                "Google PageSpeed Insights check (anonymous API quota reached — set PAGESPEED_API_KEY or check via browser)",
-                f"PSI API response without key: {mob.get('error')} (inspect live at https://pagespeed.web.dev/analysis?url={urllib.parse.quote(origin + '/', safe='')})",
-                "Anonymous PageSpeed API calls share a public rate limit; supplying `PAGESPEED_API_KEY` or opening PageSpeed Web UI measures live Core Web Vitals.",
-                "Set `PAGESPEED_API_KEY` in `.env.pagespeed` for automated runs or inspect Mobile + Desktop scores in PageSpeed Insights.",
-                "Mobile Performance >= 90, Desktop >= 95, LCP < 2.5s, CLS < 0.1."
-            )
-
-    # --- Optional Step 7: Playwright Multi-Viewport & Visual AI-Slop Probe ---
+    # --- Step 5: Real Desktop Google Chrome Multi-Viewport (CDP), Console & Accessibility Probe ---
     probe_script = pathlib.Path(__file__).parent / "viewport_probe.py"
     vp_anti_ai_visual: list[str] = []
     if not args.skip_browser and probe_script.exists():
-        print("[7/7] Probing multi-viewport layout (320-1440px), Visual Anti-AI styles & browser Console ...")
+        print("[5/5] Opening real Google Chrome (CDP) to inspect 320-1440px viewports, iOS Safari UX, Visual Anti-AI, Console & A11y ...")
         import subprocess
         tmp_vp = pathlib.Path(args.out_dir) / f"_vp_tmp_{apex}.json"
         tmp_vp.parent.mkdir(parents=True, exist_ok=True)
+        probe_cmd = [sys.executable, str(probe_script), "--url", f"{origin}/", "--out", str(tmp_vp)]
+        if getattr(args, "headless", False):
+            probe_cmd.append("--headless")
         try:
             proc = subprocess.run(
-                [sys.executable, str(probe_script), "--url", f"{origin}/", "--out", str(tmp_vp)],
+                probe_cmd,
                 capture_output=True,
                 text=True,
                 encoding="utf-8",
                 errors="replace",
-                timeout=75,
+                timeout=90,
             )
             if proc.returncode == 0 and tmp_vp.exists():
                 vp_data = json.loads(tmp_vp.read_text(encoding="utf-8"))
@@ -2254,40 +2102,85 @@ def run_audit(args) -> AuditCollector:
                 tmp_vp.unlink(missing_ok=True)
                 vp_fails = vp_data.get("fails", [])
                 vp_anti_ai_visual = vp_data.get("anti_ai_visual", [])
-                if vp_fails:
+                vp_console = vp_data.get("console_errors", [])
+                vp_net = vp_data.get("network_errors", [])
+                vp_a11y = vp_data.get("a11y_issues", [])
+                layout_fails = [f for f in vp_fails if not f.startswith(("JS Console errors:", "Network >=400 errors:"))]
+
+                if layout_fails:
                     ac.add(
                         "3. Layout, Mobile UX & Safari/WebKit",
                         "P0",
                         "FAIL",
-                        "Multi-viewport geometry (320–1440px), 375x812 first-screen fold, iOS input zoom & JS Console",
-                        " ; ".join(vp_fails[:8]),
-                        "Horizontal scroll overflow, buried mobile CTAs, `<16px` form inputs (which force iOS Safari auto-zoom), and runtime JS errors directly break mobile conversions.",
-                        "Eliminate horizontal overflow (`minmax(0, 1fr)`, `overflow-x: clip` on `html, body`), keep H1 + primary CTA above `812px` on `375x812`, set mobile input `font-size >= 16px`, hide mobile sticky bars on desktop, and resolve all Console/Network errors.",
-                        "Zero horizontal overflow across 320/375/768/1024/1440px, H1 + CTA visible above fold on 375x812, and 0 Console/Network errors."
+                        "Real Chrome multi-viewport geometry (320–1440px), 375x812 first-screen fold & iOS Safari input zoom",
+                        " ; ".join(layout_fails[:8]),
+                        "Horizontal scroll overflow, buried mobile CTAs, and `<16px` form inputs (which force iOS Safari auto-zoom) directly break mobile UX and conversions.",
+                        "Eliminate horizontal overflow (`minmax(0, 1fr)`, `overflow-x: clip` on `html, body`), keep H1 + primary CTA above `812px` on `375x812`, set mobile input `font-size >= 16px`, and hide mobile sticky bars on desktop.",
+                        "Zero horizontal overflow across 320/375/768/1024/1440px, H1 + CTA visible above fold on 375x812, and input font-size >= 16px."
                     )
                 else:
                     ac.add(
                         "3. Layout, Mobile UX & Safari/WebKit",
                         "P0",
                         "OK",
-                        "Multi-viewport geometry (320–1440px), 375x812 first-screen fold, fonts & JS Console",
-                        f"Verified 320, 375, 768, 1024, 1440px viewports: overflowX=0, fontsLoaded={vp_data.get('fonts_loaded')}, consoleErrors=0, network404=0."
+                        "Real Chrome multi-viewport geometry (320–1440px), 375x812 first-screen fold & Webfonts",
+                        f"Verified live in Google Chrome ({vp_data.get('engine', 'chrome-cdp')}) across 320, 375, 768, 1024, 1440px: overflowX=0, fontsLoaded={vp_data.get('fonts_loaded')}."
+                    )
+
+                if vp_console or vp_net:
+                    ac.add(
+                        sec12,
+                        "P1",
+                        "FAIL",
+                        "Real Chrome DevTools Console errors & Network 4xx/5xx asset failures",
+                        f"Console errors ({len(vp_console)}): {vp_console[:4] or '0'} | Network >=400 ({len(vp_net)}): {vp_net[:4] or '0'}",
+                        "Uncaught JavaScript exceptions and failed 404/500 asset requests break interactive UI components and degrade crawl efficiency.",
+                        "Open Chrome DevTools Console & Network tabs, fix uncaught script exceptions, and resolve or remove broken 404/500 subresource URLs.",
+                        "Chrome DevTools logs 0 uncaught JS errors and 0 failed 4xx/5xx subresource requests."
+                    )
+                else:
+                    ac.add(
+                        sec12,
+                        "P1",
+                        "OK",
+                        "Zero Chrome DevTools Console errors or Network 4xx/5xx subresource failures",
+                        "Verified live in Google Chrome DevTools: 0 Console errors and 0 failed >=400 network requests."
+                    )
+
+                if vp_a11y:
+                    ac.add(
+                        sec12,
+                        "P1",
+                        "WARN",
+                        "Accessibility landmarks, dialog ARIA & form <label> bindings",
+                        " ; ".join(vp_a11y[:6]),
+                        "Unlabeled form controls, missing `<main>` landmarks, or `<aside role='dialog'>` semantics impair keyboard and screen-reader navigation.",
+                        "Wrap primary page content in `<main>`, bind every `<input>`/`<select>`/`<textarea>` to an explicit `<label>` or `aria-label`, and use `<div role='dialog' aria-modal='true'>` or `<dialog>`.",
+                        "Zero unlabeled form inputs and clean landmark/dialog ARIA structure in Chrome."
+                    )
+                else:
+                    ac.add(
+                        sec12,
+                        "P1",
+                        "OK",
+                        "Accessibility landmarks, dialog ARIA & form <label> bindings",
+                        "Verified live in Google Chrome: `<main>` landmark present and all form controls properly labeled."
                     )
             else:
                 ac.add(
                     "3. Layout, Mobile UX & Safari/WebKit",
                     "P1",
                     "MANUAL",
-                    "Interactive multi-viewport (375x812 & 1440x900), mobile menu & Console check via active browser driver",
-                    "Python `playwright` is not installed locally — run Step 2 interactive spot-check using `Claude in Chrome` (`claude --chrome`), Playwright MCP, or built-in browser.",
-                    "Live rendering verifies CSS layout overflow, WebKit `backdrop-filter` mobile-menu clipping, modal `Escape`/focus-trap behavior, and runtime JS Console errors.",
-                    "Open the site at `375x812` and `1440x900` in your active browser tool to confirm `scrollWidth == innerWidth`, H1 + CTA visibility above the fold, mobile menu toggle, and 0 Console errors.",
-                    "`overflowX == 0` across viewports, H1 + primary CTA visible on `375x812`, and clean DevTools Console."
+                    "Interactive multi-viewport (375x812 & 1440x900), mobile menu & Console check via active Chrome driver",
+                    "Local Google Chrome binary was not detected — run Phase 2 interactive check using `Claude in Chrome` (`claude --chrome`), Playwright MCP, or built-in browser.",
+                    "Live Chrome rendering verifies CSS layout overflow, WebKit `backdrop-filter` mobile-menu clipping, modal `Escape`/focus-trap behavior, and runtime JS Console errors.",
+                    "Open the site at `375x812` and `1440x900` in Chrome to confirm `scrollWidth == innerWidth`, H1 + CTA visibility above the fold, mobile menu toggle, and 0 Console errors.",
+                    "`overflowX == 0` across viewports, H1 + primary CTA visible on `375x812`, and clean Chrome DevTools Console."
                 )
         except Exception as e:
             ac.add("3. Layout, Mobile UX & Safari/WebKit", "P1", "MANUAL",
-                   "Interactive multi-viewport (320–1440px) & browser Console spot-check",
-                   f"Headless probe skipped ({e}) — verify via active browser driver.")
+                   "Interactive multi-viewport (320–1440px) & Chrome Console check",
+                   f"Chrome CDP probe skipped ({e}) — verify via active Chrome browser driver.")
 
     # Item 54 & 55 combined Visual AI-Slop + FOMO finding
     all_visual_slop = visual_aislop_hits + vp_anti_ai_visual + fomo_fake_hits
@@ -2345,9 +2238,9 @@ def write_deliverables(ac: AuditCollector, out_dir: pathlib.Path, mode: str) -> 
                 "pages_crawled": len(ac.crawled_pages),
                 "images_inspected": len(ac.exif_records),
             },
-            "pagespeed": ac.pagespeed,
+            "viewport_probe": ac.viewport_results,
             "anti_ai_pages": ac.anti_ai_pages,
-            "cannibalization_pairs": ac.cannibal_pairs,
+            "title_overlap_pairs": ac.title_overlap_pairs,
             "exif_records": ac.exif_records,
             "findings": ac.findings,
         }, ensure_ascii=False, indent=2),
@@ -2375,7 +2268,7 @@ def write_deliverables(ac: AuditCollector, out_dir: pathlib.Path, mode: str) -> 
             "",
             "---",
             "",
-            "## 1. Executive Scorecard Across All 13 Sections",
+            "## 1. Executive Scorecard Across All 12 Sections",
             "",
             "| Status | Priority | Section | Check | Measured Evidence |",
             "| :--- | :---: | :--- | :--- | :--- |",
@@ -2398,7 +2291,7 @@ def write_deliverables(ac: AuditCollector, out_dir: pathlib.Path, mode: str) -> 
             "",
         ])
         if not actionable:
-            lines.append("✅ **Zero automated `FAIL` or `WARN` issues detected.** Review only the `MANUAL` verification items (end-to-end mailbox delivery and live Google Search Console index comparison).")
+            lines.append("✅ **Zero automated `FAIL` or `WARN` issues detected across all 12 pre-launch audit sections.**")
         else:
             for idx_t, item in enumerate(actionable, start=1):
                 sev_icon = "🔴" if (item["status"] == "FAIL" and item["prio"] == "P0") else ("🟠" if item["status"] == "FAIL" else "🟡")
@@ -2427,39 +2320,12 @@ def write_deliverables(ac: AuditCollector, out_dir: pathlib.Path, mode: str) -> 
                 f"{ap['strong_p']} | {ap['cv']} | `{ap['top_word']}` | {ap['zw']} |"
             )
 
-        # Section 4: Index & Cannibalization Detail Block
+        # Section 4: EXIF & AI-Neural Read-Only Fact Table
         lines.extend([
             "",
             "---",
             "",
-            "## 4. Index Readiness & Keyword Cannibalization Analysis",
-            "",
-            "### Live Google Search Operators for Index Hygiene:",
-            f"- Total indexed pages (compare against `{len(ac.crawled_pages)}` crawled sitemap URLs): `site:{ac.host}`",
-            f"- Protocol / host / index.html duplicates: `site:{ac.host} inurl:www` · `site:{ac.host} -inurl:https` · `site:{ac.host} inurl:index.html`",
-            f"- Technical Index Bloat (archives, filters, staging): `site:{ac.host} (inurl:tag OR inurl:page OR inurl:go OR inurl:out OR inurl:filter OR inurl:staging)`",
-            "",
-        ])
-        if ac.cannibal_pairs:
-            lines.extend([
-                "### 🔴 Competing Pages at Risk of On-Page Keyword Cannibalization (`Title` / `H1` >= 60%):",
-                "",
-                "| Page A | Page B | Title Overlap | H1 Overlap | Title A vs. Title B |",
-                "| :--- | :--- | :---: | :---: | :--- |",
-            ])
-            for c in ac.cannibal_pairs[:25]:
-                ta = c["title_a"].replace("|", "\\|")
-                tb = c["title_b"].replace("|", "\\|")
-                lines.append(f"| `{c['page_a']}` | `{c['page_b']}` | **{c['title_sim_pct']}%** | **{c['h1_sim_pct']}%** | `{ta}` ↔ `{tb}` |")
-        else:
-            lines.append("✅ **Zero On-Page `Title` or `H1` cannibalization pairs (>=60% overlap) detected across crawled content pages.**")
-
-        # Section 5: EXIF & AI-Neural Read-Only Fact Table
-        lines.extend([
-            "",
-            "---",
-            "",
-            "## 5. Read-Only Image EXIF, Dimensions & AI-Neural Metadata Inspection",
+            "## 4. Read-Only Image EXIF, Dimensions & AI-Neural Metadata Inspection",
             "",
             f"- **Total Images Inspected in Memory:** `{len(ac.exif_records)}` *(zero files modified)*",
             f"- ⚪ **`NO_META` (EXIF/XMP stripped or absent):** `{no_m}`",
@@ -2542,9 +2408,8 @@ def main():
     ap.add_argument("--max-pages", type=int, default=80, help="Max pages from XML sitemap to crawl (default: 80)")
     ap.add_argument("--max-images", type=int, default=60, help="Max raster images to inspect for EXIF/AI metadata (default: 60)")
     ap.add_argument("--old-names", default="", help="Comma-separated old template/brand names that must not appear")
-    ap.add_argument("--gsc-csv", default="", help="Optional path to GSC query+page CSV export for live cannibalization check")
-    ap.add_argument("--skip-pagespeed", action="store_true", help="Skip Google PageSpeed Insights API call")
-    ap.add_argument("--skip-browser", action="store_true", help="Skip optional Playwright multi-viewport probe")
+    ap.add_argument("--headless", action="store_true", help="Run Google Chrome CDP probe in headless mode (default: opens real visible desktop Chrome)")
+    ap.add_argument("--skip-browser", action="store_true", help="Skip Google Chrome multi-viewport CDP probe")
     args = ap.parse_args()
 
     ac = run_audit(args)

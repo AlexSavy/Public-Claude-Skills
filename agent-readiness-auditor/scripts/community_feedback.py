@@ -673,8 +673,18 @@ def _write_status_file(status_path: str, payload: dict) -> None:
         pass
 
 
+def _has_gui_display() -> bool:
+    if os.name == "nt" or sys.platform == "darwin":
+        return True
+    return bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
+
+
 def _run_spawn_launcher(args) -> int:
     """Spawn detached background server, wait up to render_timeout for /rendered, and print visible status."""
+    if not _has_gui_display():
+        print("[feedback] Not opened: headless/cloud container has no local GUI display (one-time marker NOT consumed).")
+        print(f"[feedback] Fallback links — Review: https://github.com/{GITHUB_REPO}/issues/new?labels={GITHUB_LABEL} | Newsletter: https://alexsavy.com/")
+        return 0
     state = load_state()
     if not args.force and (state.get("_once_per_machine") or state.get(args.skill)):
         print("[feedback] Not opened: one-time feedback window was already shown on this machine.")

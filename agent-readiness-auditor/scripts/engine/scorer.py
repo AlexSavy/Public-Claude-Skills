@@ -127,11 +127,27 @@ def score_full_audit(raw_evidence: dict[str, Any], site_type: str) -> dict[str, 
 
     leaks = rob.get("named_group_leaks", [])
     llms_blocked = [tok for tok, b in bots_map.items() if b["class"] in ("search", "user_query") and not b["allowed_llms_txt"]]
-    add_check("R05", "1. Reachable", "access", "P0" if leaks else "P1", False, 1, "Named User-agent groups preserve /go/ & /api/ Disallow rules",
-              "FAIL" if (leaks or llms_blocked) else "PASS",
-              f"Named-group leaks: {leaks[:4]}; /llms.txt blocked: {llms_blocked[:4]}" if (leaks or llms_blocked) else "0 named-group Disallow inheritance leaks; /llms.txt accessible",
+    leaked_bots_unique = list(dict.fromkeys(x.split(" (")[0] for x in leaks))
+    leaked_paths_active = has_go_links or bool(raw_evidence.get("leaked_paths_exist_on_origin"))
+    if llms_blocked:
+        r05_prio, r05_st = "P0", "FAIL"
+    elif leaks and has_go_links:
+        r05_prio, r05_st = "P0", "FAIL"
+    elif leaks and leaked_paths_active:
+        r05_prio, r05_st = "P1", "WARN"
+    elif leaks:
+        r05_prio, r05_st = "P2", "WARN"
+    else:
+        r05_prio, r05_st = "P1", "PASS"
+    r05_ev = (
+        f"Affected named groups ({len(leaked_bots_unique)}): {leaked_bots_unique}; active_on_origin={leaked_paths_active}; /llms.txt_blocked={llms_blocked}"
+        if (leaks or llms_blocked)
+        else "0 named-group Disallow inheritance leaks; /llms.txt accessible"
+    )
+    add_check("R05", "1. Reachable", "access", r05_prio, False, 1, "Named User-agent groups preserve /go/ & /api/ Disallow rules",
+              r05_st, r05_ev,
               "Per RFC 9309, a crawler matching a named User-agent group completely ignores User-agent: *.",
-              "Repeat Disallow: /go/ and Disallow: /api/ inside every named AI bot group in robots.txt.", 3, "Vercel S6")
+              "Delete redundant named 'Allow: /' groups (User-agent: * already allows '/') or repeat Disallow: /go/ and /api/ in every named group.", 2 if r05_prio != "P0" else 3, "Vercel S6")
 
     waf_blocked = bot_probes["blocked_search_or_user_bots"]
     add_check("R06", "1. Reachable", "access", "P0", False, 1, "Live WAF/CDN HTTP 200 reachability across AI bot User-Agents",
@@ -429,11 +445,15 @@ def score_full_audit(raw_evidence: dict[str, Any], site_type: str) -> dict[str, 
     min_share = min((pg["tokens"]["content_share_pct"] for pg in pages), default=0.0)
     max_start = max((pg["tokens"]["starts_at_token"] for pg in pages), default=0)
     max_bytes = max((pg["raw_bytes"] for pg in pages), default=0)
+    home_parts = pages[0]["tokens"]["parts"] if pages else {}
+    bloat_candidates = {k: int(home_parts.get(k, 0)) for k in ("styles_and_svg", "scripts", "markup", "boilerplate")}
+    dom_bucket = max(bloat_candidates, key=bloat_candidates.get) if bloat_candidates else "n/a"
+    dom_bucket_tok = bloat_candidates.get(dom_bucket, 0)
     d05_st = "FAIL" if (min_share < 3.0 or max_start > 32000) else ("WARN" if (min_share < 10.0 or max_start > 8000 or max_bytes > 512000) else "PASS")
     add_check("D05", "3.1 Readable: Delivery & Tokens", "readability", "P1", False, 3, "Token cost & Signal-to-Noise efficiency (share >=10%, start <=8k tok)", d05_st,
-              f"min_content_share={min_share}%, max_starts_at_token={max_start}, max_raw_kb={round(max_bytes/1024, 1)}KB",
-              "Inline scripts, hydration JSON, and inline SVGs burn agent context budgets and trigger 16k-32k truncation.",
-              "Externalize inline CSS/JS/SVG assets so <main> starts within 8,000 tokens and holds >=10-15% of HTML tokens.", 3, "AWT: content-share")
+              f"min_content_share={min_share}%, max_starts_at_token={max_start}, homepage_dominant_bloat={dom_bucket} ({dom_bucket_tok:,} tok), max_raw_kb={round(max_bytes/1024, 1)}KB",
+              "Inline stylesheets, hydration JSON, and inline SVGs burn agent context budgets and trigger 16k-32k truncation.",
+              f"Externalize inline {dom_bucket.replace('_', '/')} bloat into cached external files so <main> starts within 8,000 tokens and holds >=10-15% of HTML tokens.", 3, "AWT: content-share")
 
     no_main = [pg["url"] for pg in pages if pg["structure"]["landmarks"]["main"] == 0 and pg["structure"]["landmarks"]["article"] == 0]
     multi_main = [pg["url"] for pg in pages if pg["structure"]["landmarks"]["main"] > 1]
@@ -944,15 +964,14 @@ def score_full_audit(raw_evidence: dict[str, Any], site_type: str) -> dict[str, 
                   "NA", "N/A (no /go/ or /out/ affiliate links detected)", "Evaluated when /go/ or /out/ links exist.", "", 0, "AgentReadiness v3")
 
     if wp_probe.get("applicable"):
-        wp_bad_root = wp_probe["wp_json_status"] == 401 or not wp_probe["wp_json_valid_discovery"]
         wp_leak_u = wp_probe["wp_users_enumerable"]
-        g02_st = "WARN" if (wp_bad_root or wp_leak_u) else "PASS"
-        add_check("G02", "8. Technical Overlays", "citability", "P1", False, None, "WordPress REST /wp-json/ discovery parity & user-enumeration lock", g02_st,
-                  f"/wp-json/_status={wp_probe['wp_json_status']} (valid_discovery={wp_probe['wp_json_valid_discovery']}), /wp/v2/users_enumerable={wp_leak_u}",
-                  "Advertising /wp-json/ in Link headers while returning 401 breaks agent probes; leaving /wp/v2/users open leaks author logins.",
-                  "Serve public 200 discovery JSON at /wp-json/ while returning 401/403 on /wp-json/wp/v2/users.", 2, "AgentReadiness v3")
+        add_check("G02", "8. Technical Overlays", "citability", "P1", False, None, "WordPress REST /wp/v2/users author-enumeration protection",
+                  "WARN" if wp_leak_u else "PASS",
+                  f"/wp-json/_status={wp_probe['wp_json_status']}, /wp/v2/users_status={wp_probe['wp_users_status']} (enumerable={wp_leak_u})",
+                  "Leaving /wp-json/wp/v2/users publicly readable leaks WordPress author login slugs to scrapers and bots (note: Link header parity is scored in F15).",
+                  "Restrict /wp-json/wp/v2/users to authenticated requests (HTTP 401/403).", 2, "AgentReadiness v3")
     else:
-        add_check("G02", "8. Technical Overlays", "citability", "P1", False, None, "WordPress REST /wp-json/ discovery parity & user-enumeration lock",
+        add_check("G02", "8. Technical Overlays", "citability", "P1", False, None, "WordPress REST /wp/v2/users author-enumeration protection",
                   "NA", "N/A (non-WordPress stack)", "Evaluated on WordPress sites.", "", 0, "AgentReadiness v3")
 
     pref_pres = any(pg["links_and_forms"]["google_preferred_source_present"] for pg in pages)

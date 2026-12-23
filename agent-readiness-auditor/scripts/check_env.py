@@ -80,6 +80,13 @@ def detect_chrome_major(chrome_path: str | None) -> int | None:
     return None
 
 
+def has_gui_display() -> bool:
+    sys_name = platform.system()
+    if sys_name in ("Windows", "Darwin"):
+        return True
+    return bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
+
+
 def is_port_open(host: str, port: int, timeout: float = 0.5) -> bool:
     try:
         with socket.create_connection((host, port), timeout=timeout):
@@ -109,10 +116,11 @@ def main() -> int:
         recommendations.append("WSL2 detected: run from native Windows PowerShell / macOS Terminal or install Linux Chromium for CDP probes.")
 
     report = {
-        "schema_version": "3.0.0",
+        "schema_version": "3.1.0",
         "edition": "100% Deterministic Auto-from-URL (100 Checks)",
         "os": sys_name,
         "is_wsl2": wsl,
+        "has_gui_display": has_gui_display(),
         "python_executable": sys.executable,
         "python_version": platform.python_version(),
         "python_310_ok": py_ok,

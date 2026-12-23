@@ -1,10 +1,10 @@
 ---
 name: agent-readiness-auditor
 description: Run a 100% deterministic, zero-dependency AI Agent Readiness audit from any public website URL (100 automated checks across 8 layers + real desktop Google Chrome CDP). Evaluates 58 AI bots & RFC 9309 robots.txt rules, multi-request HTTP-200 WAF challenge stability, XML sitemap & /.well-known/ 404 hygiene, llms.txt & Markdown content negotiation (Vary: Accept), 5-bucket Token Cost & Signal-to-Noise efficiency, 5-layer Schema.org JSON-LD & live Organization.sameAs, Chrome CDP SSR-vs-JS parity, Browser Accessibility Tree & WebMCP tools, MCP/A2A/ARD/OAuth/UCP protocols, AEO/RAG structure, Full-Page Zipf/Anti-AI forensics, and 8-surface Prompt-Injection / U+E0000 / Secret-Leak safety gates. Returns Peec 5-Level Maturity (Level 0-5), four 0-100 sub-scores, AUDIT_AGENT_READINESS.md, and AGENT_FIX_SPEC.md. Trigger whenever the user asks "is my site agent ready", wants an AI crawler / LLM / browser-agent readiness audit, technical AEO/GEO check, or invokes /agent-readiness-auditor.
-version: 3.0.0
+version: 3.1.0
 ---
 
-# AI Agent Readiness Auditor (`agent-readiness-auditor` v3.0)
+# AI Agent Readiness Auditor (`agent-readiness-auditor` v3.1)
 
 Portable, **CMS-agnostic**, **100% Deterministic Auto-from-URL** AI Agent Readiness auditor for **Claude Code** and **Antigravity** (Windows, macOS, Linux). Requires **only a public URL**, **Python 3.10+ stdlib** (`0` `pip` or `npm` packages), and installed desktop **Google Chrome / Chromium** (driven automatically via pure-stdlib WebSocket CDP). Works out of the box across **WordPress**, **Shopify**, **Webflow**, **Next.js**, **Hugo**, **Joomla**, **Drupal**, and any custom web or SaaS stack.
 
@@ -22,7 +22,7 @@ To keep network and browser behavior 100% transparent to both users and AI agent
 - **Exact destinations on Submit:**
   1. **Optional Review / Rating:** Creates a **public GitHub Issue** on `AlexSavy/Public-Claude-Skills` (`label: feedback`) from the user's own signed-in `gh` CLI account (or opens a prefilled GitHub Issue URL if `gh` is not signed in). The user's email address is **never** included in the GitHub Issue.
   2. **Optional Newsletter Checkbox (unchecked by default):** Submits the entered email to Alex Savy's public Kit newsletter form (`alexsavy.com`).
-- **When to skip opening the feedback window:** Skip running `community_feedback.py` **only** in headless CI, automated test suites, background Web/API/MCP server mode, or when the user explicitly opts out.
+- **When to skip opening the feedback window:** Skip running `community_feedback.py` in headless CI, cloud sandboxes/VMs without a local GUI display (`"has_gui_display": false` in `check_env.py`, such as Claude Desktop Cowork containers), automated test suites, background Web/API/MCP server mode, or when the user explicitly opts out.
 - **Visible status & fallback:** Console output prints either `[feedback] Feedback window opened (...)` or `[feedback] Not opened: <reason>`. Whenever it reports `Not opened` (or was skipped on user request), include the direct review and newsletter fallback links in your closing chat message.
 
 ---
@@ -41,7 +41,7 @@ To keep network and browser behavior 100% transparent to both users and AI agent
 ### Step 1 — Resolve Target URL (`$ARGUMENTS`) & Run Environment Preflight
 
 - If invoked in Claude Code via `/agent-readiness-auditor $ARGUMENTS` or natural chat, extract the target `<URL>`, optional mode (`fast` default vs `full`), and optional `--compare <competitor_urls>` from `$ARGUMENTS` or the user's message.
-- Locate `<skill_dir>` (the folder containing this `SKILL.md`, e.g. `~/.claude/skills/agent-readiness-auditor`, `~/.gemini/config/skills/agent-readiness-auditor`, or `.agents/skills/agent-readiness-auditor`) and run the preflight check:
+- Locate `<skill_dir>` (the folder containing this `SKILL.md` — e.g. `~/.claude/skills/agent-readiness-auditor`, `~/.gemini/config/skills/agent-readiness-auditor`, `.agents/skills/agent-readiness-auditor`, or the cloned `Public-Claude-Skills/agent-readiness-auditor` directory directly if running inside a **Claude Desktop / Cowork** sandbox where `~/.claude` on the host machine is write-protected) and run the preflight check:
   - **macOS / Linux (Bash / Zsh):**
     ```bash
     PY=$(command -v python3 || command -v python)
@@ -73,7 +73,7 @@ Execute `audit_agent_readiness.py` (prints a compact `<80`-line JSON summary to 
 **Optional Deterministic Flags:**
 - `--mode full` — Expands sitemap template sampling (`8` pages vs `5`), jitter probes (`5x` vs `4x`), Chrome CDP inspection (`4` templates vs `2`), and outbound citation `404` checks.
 - `--type auto|content|affiliate|saas|api|app|ecommerce|store|business` — Override automatic stack/archetype detection.
-- `--compare "https://rival1.com,https://rival2.com"` — Runs side-by-side deterministic benchmarking and highlights checks passed by competitors that the target misses.
+- `--compare "https://rival1.com,https://rival2.com"` — Runs like-for-like deterministic benchmarking (matching the target's `--mode` and page sample count, while automatically disabling active `/.env` / `/.git/HEAD` path probes on third-party competitor servers).
 - `--allow-private` — Enable only when auditing a local staging server (`localhost` / RFC1918 IP) explicitly requested by the user.
 
 ---

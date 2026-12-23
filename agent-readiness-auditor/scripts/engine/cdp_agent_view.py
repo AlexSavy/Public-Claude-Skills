@@ -195,12 +195,23 @@ AGENT_DOM_INSPECT_JS = r"""
     fakeClickTargets.push((el.tagName.toLowerCase() + (el.className ? '.' + String(el.className).trim().split(/\s+/)[0] : '')).slice(0, 60));
   }
 
-  // A11y tree integrity checks
-  const positiveTabindex = document.querySelectorAll('[tabindex]:not([tabindex="0"]):not([tabindex="-1"])').length;
-  const nestedInteractive = document.querySelectorAll('a button, button a, button button, a a[href]').length;
-  const focusableInsideAriaHidden = [...document.querySelectorAll('[aria-hidden="true"] a[href], [aria-hidden="true"] button, [aria-hidden="true"] input:not([type="hidden"])')]
-    .filter(el => el.tabIndex >= 0).length;
-  const asideDialogs = document.querySelectorAll('aside[role="dialog"]').length;
+  // A11y tree integrity checks (ignore controls inside closed display:none / visibility:hidden / inert containers)
+  const isActuallyFocusable = (el) => {
+    if (!el || el.disabled || el.tabIndex < 0 || el.closest('[hidden], [inert]')) return false;
+    let cur = el;
+    while (cur && cur.nodeType === 1) {
+      const cs = getComputedStyle(cur);
+      if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+      cur = cur.parentElement;
+    }
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  };
+  const positiveTabindex = [...document.querySelectorAll('[tabindex]:not([tabindex="0"]):not([tabindex="-1"])')].filter(isActuallyFocusable).length;
+  const nestedInteractive = [...document.querySelectorAll('a button, button a, button button, a a[href]')].filter(isVisible).length;
+  const focusableInsideAriaHidden = [...document.querySelectorAll('[aria-hidden="true"] a[href], [aria-hidden="true"] button, [aria-hidden="true"] input:not([type="hidden"]), [aria-hidden="true"] select, [aria-hidden="true"] textarea')]
+    .filter(isActuallyFocusable).length;
+  const asideDialogs = [...document.querySelectorAll('aside[role="dialog"]')].filter(isVisible).length;
 
   // Forms quality
   const fields = [...document.querySelectorAll('input:not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="reset"]), select, textarea')].filter(isVisible);

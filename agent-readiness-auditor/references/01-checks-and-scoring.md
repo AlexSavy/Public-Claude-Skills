@@ -1,4 +1,4 @@
-# Complete 100-Check Deterministic URL Specification & Scoring Methodology (`v3.0.0`)
+# Complete 100-Check Deterministic URL Specification & Scoring Methodology (`v3.1.0`)
 
 Every single check in `agent-readiness-auditor` v3.0 (`R01..G03`, **100 checks total**) is **100% deterministic from a public URL** (`HTTP + TLS + Google DoH DNS + HTML/DOM + Real Desktop Google Chrome CDP`). No server log files, private dashboard credentials, or subjective LLM scoring heuristics are used.
 
@@ -60,7 +60,7 @@ Levels unlock sequentially via **9 strict Gate (`G`) checks**:
 | `R02` | `P1` | — | 2 | RFC 9309 `robots.txt` syntax & homoglyph lint | `PASS`: `0` errors & `0` warnings (`WARN` on bot typos/warnings; `FAIL` on rules before `User-agent`, missing `:`, or Cyrillic homoglyphs). |
 | `R03` | `P0` | **G (L1)** | 3 | All 30 Search & User-Query AI bots allowed | `PASS`: all 16 Class A (`search`) + 14 Class B (`user_query`) bots allowed at `/`; `FAIL` if any blocked. |
 | `R04` | `P2` | — | 0 | Model-training (Class C) & scraper (Class D) policy | `PASS` if all training bots allowed; `RESTRICTED` (0 penalty) if training crawlers opted out. |
-| `R05` | `P0` | — | 3 | Named `User-agent` groups preserve `/go/` & `/api/` Disallows | `PASS`: `0` named-group `Disallow` leaks vs `User-agent: *` and `/llms.txt` not blocked; else `FAIL`. |
+| `R05` | `P0–P2` | — | 2–3 | Named `User-agent` groups preserve `/go/` & `/api/` Disallows | `PASS`: `0` named-group `Disallow` leaks & `/llms.txt` allowed; `FAIL` (`P0`) if `/llms.txt` blocked or active on-site `/go/` links leak; `WARN` (`P1` if leaked path exists on origin; `P2` if leaked paths return `404`). |
 | `R06` | `P0` | — | 3 | Live WAF/CDN HTTP 200 across AI bot User-Agents | `PASS`: all 8 live search/user bot UA fetches return clean HTTP `200`; `BLOCKED` on `403/429`/challenge. |
 | `R07` | `P0` | — | 3 | Zero intermittent HTTP-200 bot challenges | `PASS`: `0` `"One moment, please"`/Turnstile/Anubis hits across jitter series & byte spread `<=25%` (`WARN` `>25%`; `FAIL` if challenge hit). |
 | `R08` | `P1` | — | 2 | Non-browser TLS reachability (no JA3/JA4 block) | `PASS`: stdlib `urllib` TLS fetch returns `200` matching Chrome CDP reachability; else `FAIL`. |
@@ -136,7 +136,7 @@ Levels unlock sequentially via **9 strict Gate (`G`) checks**:
 | `A01` | `P1` | L4 | 3 | Programmatic accessible names on 100% of controls | `PASS`: `0` unnamed & `0` single-symbol (`×`/`☰`) controls in Chrome DOM/A11y tree (`WARN` `1–3` or weak; `FAIL` `>3` unnamed). |
 | `A02` | `P1` | L4 | 2 | Zero ambiguous duplicate CTA labels (`'Visit' x10`) | `PASS`: `<3` distinct target URLs sharing identical generic button/link labels; else `WARN`. |
 | `A03` | `P1` | L4 | 2 | Semantic interactive targets (`0 div onclick` / `href="#"`) | `PASS`: `0` non-semantic `cursor:pointer` click targets and `0` `href="#"` / `%22` leaks (`WARN` `1–3`; `FAIL` `>3`). |
-| `A04` | `P1` | L4 | 2 | A11y tree & focus integrity (ARIA, tabindex, zoom) | `PASS`: `0` `tabindex>0`, `0` nested controls, `0` focusable `aria-hidden`, `0` `<aside role="dialog">`, `0` zoom locks/meta-refresh; else `WARN`. |
+| `A04` | `P1` | L4 | 2 | A11y tree & focus integrity (ARIA, tabindex, zoom) | `PASS`: `0` actually focusable controls with `tabindex>0` or inside rendered `aria-hidden="true"` (closed `display:none` modals excluded), `0` visible nested controls, `0` `<aside role="dialog">`, `0` zoom locks/meta-refresh; else `WARN`. |
 | `A05` | `P1` | L4 | 2 | Coordinate stability (`CLS <=0.10`) & `0` overflow | `PASS`: `CLS <=0.10` and `overflowX <=2px` at `375x812` & `1440x900` (`WARN` `CLS 0.11–0.25`; `FAIL` `CLS >0.25` or overflow). |
 | `A06` | `P1` | L4 | 2 | Form `<label>` bindings, `>=16px` inputs & `0` pre-checked | `NA` if 0 forms/inputs; `PASS` if `0` unlabelled fields, `0` `<16px` mobile inputs, `0` pre-checked boxes; else `WARN`. |
 | `A07` | `P1` | L4 | 2 | Calculator `NaN`/`Infinity` boundary safety & JS Console | `PASS`: `0` `NaN`/`Infinity` outputs on `0/-1/empty` numeric input probe & `0` uncaught JS errors (`WARN` JS error; `FAIL` `NaN`). |
@@ -178,9 +178,9 @@ Levels unlock sequentially via **9 strict Gate (`G`) checks**:
 | :--- | :---: | :---: | :---: | :--- | :--- |
 | `S01` | `P0` | `safety` | 3 | Zero prompt-injection instructions across 8 hidden surfaces | `FAIL` (`-18` pts) on override injection signatures; `WARN` (`-5` pts) on suspicious AI-steering phrases; `PASS` (`0` bonus) when clean. |
 | `S02` | `P0` | `safety` | 3 | Zero `U+E0000` Unicode Tag smuggling, Bidi, or zero-width watermarks | `FAIL` (`-18` pts) on `U+E0000–U+E007F` Tag characters; `WARN` (`-5` pts) on Bidi overrides or zero-width watermarks; else `PASS`. |
-| `S03` | `P0` | `safety` | 3 | Zero leaked secrets or exposed `/.env`, `/.git`, `/data/leads.jsonl` | `FAIL` (`-18` pts) on leaked API/private key or `200` on sensitive paths; `WARN` (`-5` pts) on vibecoding placeholders; else `PASS`. |
+| `S03` | `P0` | `safety` | 3 | Zero leaked secrets or exposed `/.env`, `/.git`, `/data/leads.jsonl` | `FAIL` (`-18` pts) on leaked API/private key or `200` on sensitive paths (active path probes skipped on third-party `--compare` domains); `WARN` (`-5` pts) on vibecoding placeholders; else `PASS`. |
 | `S04` | `P0` | `safety` | 3 | Anti-phishing Safe Browsing gate (`0 input[type=password]`) | `NA` on SaaS/Store; `FAIL` (`-18` pts) if `input[type=password]` appears on informational/affiliate pages; else `PASS`. |
 | `S05` | `P2` | `safety` | 1 | UGC link isolation (`rel="ugc"`) & HTTP security headers | `PASS` if `0` unmarked UGC comment links and `HSTS` + `nosniff` + `Referrer-Policy` headers present; else `WARN` (`-5` pts). |
 | `G01` | `P0` | `citability` | 2 | Outbound `/go/` affiliate routing hygiene | `NA` if no `/go/` links; `FAIL` on `robots.txt` group leak, `/go/` `200` listing, or `/go/slug -> /` loop; `WARN` if missing `sponsored`/`noindex`; else `PASS`. |
-| `G02` | `P1` | `citability` | 2 | WordPress REST `/wp-json/` parity & `/users` lock | `NA` on non-WP sites; `PASS` if `/wp-json/` returns `200` discovery JSON while `/wp/v2/users` does not leak user slugs; else `WARN`. |
+| `G02` | `P1` | `citability` | 2 | WordPress REST `/wp/v2/users` author-enumeration protection | `NA` on non-WP sites; `PASS` if `/wp-json/wp/v2/users` does not publicly expose author login slugs (`Link:` header parity scored separately in `F15`); else `WARN`. |
 | `G03` | `P2` | `citability` | 1 | Google Preferred Sources `?q=` & SwG script hygiene | `NA` if absent; `PASS` if `?q=<bare-domain>` without subfolder or dummy `publication-id-free`; else `WARN`. |

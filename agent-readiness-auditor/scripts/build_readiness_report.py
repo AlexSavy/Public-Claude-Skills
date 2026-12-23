@@ -12,10 +12,10 @@ from typing import Any
 
 CMS_HINTS: dict[str, dict[str, str]] = {
     "WordPress": {
-        "R05": "Edit robots.txt via Yoast SEO -> Tools -> File editor (or Rank Math -> General Settings -> Edit robots.txt) and repeat Disallow rules inside every named User-agent group.",
+        "R05": "Delete redundant named 'Allow: /' groups in robots.txt (since User-agent: * already allows '/') or repeat Disallow rules inside every named User-agent group.",
         "F07": "In Nginx/Apache (.htaccess), add a `^/\\.well-known/` pass-through before the `index.php` front-controller catch-all so missing `/.well-known/*` files return HTTP 404.",
-        "F15": "Ensure `/wp-json/` root returns 200 public discovery JSON (restricting only `/wp-json/wp/v2/users`), or remove broken `Link:` headers.",
-        "G02": "Keep `/wp-json/` root public (`200 application/json`) while restricting `/wp-json/wp/v2/users` with `401/403` to prevent author slug enumeration.",
+        "F15": "Either remove the locked REST Link header (`remove_action('template_redirect', 'rest_output_link_header', 11);`) or allow public HTTP 200 discovery on `/wp-json/` root.",
+        "G02": "Restrict `/wp-json/wp/v2/users` with `401/403` so WordPress author login slugs cannot be enumerated publicly.",
         "D07": "Yoast/Rank Math emit `max-snippet:-1, max-image-preview:large` automatically when indexing is enabled; remove custom `nosnippet` overrides.",
     },
     "Next.js": {
@@ -151,19 +151,20 @@ def build_markdown_reports(
 
     if competitors:
         a_lines.extend([
-            "## 5. Competitor Readiness Benchmark",
+            "## 5. Competitor Readiness Benchmark (Like-for-Like Depth, Passive Safety Scan on Competitors)",
             "",
-            "| Domain | Peec Level | Overall | Access | Readability | Actionability | Citability | Safety |",
-            "| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |",
-            f"| **`{dom}` (Target)** | **{pm['label']}** | **`{sc['overall']}`** | `{sc['access_and_discovery']}` | `{sc['readability_and_tokens']}` | `{sc['actionability_and_a11y']}` | `{sc['citability_and_aeo']}` | `{sc['safety_gate']}` |",
+            "| Domain | Pages Sampled | Peec Level | Overall | Access | Readability | Actionability | Citability | Safety |",
+            "| :--- | :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: |",
+            f"| **`{dom}` (Target)** | `{len(tgt['sampled_urls'])}` | **{pm['label']}** | **`{sc['overall']}`** | `{sc['access_and_discovery']}` | `{sc['readability_and_tokens']}` | `{sc['actionability_and_a11y']}` | `{sc['citability_and_aeo']}` | `{sc['safety_gate']}` |",
         ])
         target_pass_ids = {c["id"] for c in report["checks"] if c["status"] in ("PASS", "EXP_PASS")}
         only_comp_passes: list[str] = []
         for comp in competitors:
             cd = comp["target"]["domain"]
             csc = comp["scores"]
+            cpages = len(comp["target"]["sampled_urls"])
             a_lines.append(
-                f"| `{cd}` | {comp['peec_maturity']['label']} | `{csc['overall']}` | `{csc['access_and_discovery']}` | `{csc['readability_and_tokens']}` | `{csc['actionability_and_a11y']}` | `{csc['citability_and_aeo']}` | `{csc['safety_gate']}` |"
+                f"| `{cd}` | `{cpages}` | {comp['peec_maturity']['label']} | `{csc['overall']}` | `{csc['access_and_discovery']}` | `{csc['readability_and_tokens']}` | `{csc['actionability_and_a11y']}` | `{csc['citability_and_aeo']}` | `{csc['safety_gate']}` |"
             )
             for cc in comp["checks"]:
                 if cc["status"] in ("PASS", "EXP_PASS") and cc["id"] not in target_pass_ids:

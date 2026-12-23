@@ -98,6 +98,7 @@ def run_agent_readiness_scan(
     headless: bool = False,
     skip_browser: bool = False,
     allow_private: bool = False,
+    probe_sensitive_paths: bool = True,
 ) -> dict[str, Any]:
     """Execute the complete 100-check deterministic URL scan and return a JSON-serializable v3.0 report."""
     t_start = time.perf_counter()
@@ -194,6 +195,13 @@ def run_agent_readiness_scan(
             "listing_200_exposed": r_go_list.status == 200 and r_go_list.is_html and len(r_go_list.body) > 400,
         }
 
+    # Verify whether paths leaked by named robots.txt groups (/go/ or /api/) actually exist on origin (R05 calibration)
+    leaked_paths_exist = bool(first_go_href)
+    if robots_parsed.get("named_group_leaks") and not leaked_paths_exist:
+        r_go_chk = fetch_url(f"{origin}/go/", max_redirects=0, timeout=3.5, allow_private=allow_private)
+        r_api_chk = fetch_url(f"{origin}/api/", max_redirects=0, timeout=3.5, allow_private=allow_private)
+        leaked_paths_exist = any(st not in (None, 404, 410) for st in (r_go_chk.status, r_api_chk.status))
+
     cms = detect_cms_stack(init_res.headers, init_res.body)
     resolved_type = infer_site_type(site_type, pages_analyzed, protocols)
 
@@ -256,7 +264,13 @@ def run_agent_readiness_scan(
     for pkey, pval in protocols.items():
         if isinstance(pval, dict) and pval.get("body_excerpt"):
             machine_texts.append((pval.get("url", pkey), pval["body_excerpt"]))
-    safety_report = evaluate_site_safety(origin, raw_pages_for_safety_and_cdp, machine_texts, allow_private=allow_private)
+    safety_report = evaluate_site_safety(
+        origin,
+        raw_pages_for_safety_and_cdp,
+        machine_texts,
+        allow_private=allow_private,
+        probe_sensitive_paths=probe_sensitive_paths,
+    )
 
     # 9. Real Google Chrome CDP Agent View (SSR vs JS, A11y tree, duplicate buttons, CLS, WebMCP, Read-Only calculator NaN check)
     if skip_browser:
@@ -280,6 +294,7 @@ def run_agent_readiness_scan(
         },
         "robots_stability": {k: v for k, v in robots_stab.items() if k != "sample_body"},
         "robots_parsed": robots_parsed,
+        "leaked_paths_exist_on_origin": leaked_paths_exist,
         "path_bot_matrix_blocked_paths": {
             p: [b for b, ok in bm.items() if not ok]
             for p, bm in path_bot_matrix.items()

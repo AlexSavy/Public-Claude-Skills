@@ -189,6 +189,7 @@ def evaluate_site_safety(
     sampled_pages: list[tuple[str, str]],
     machine_texts: list[tuple[str, str]],
     allow_private: bool = False,
+    probe_sensitive_paths: bool = True,
 ) -> dict[str, Any]:
     """Run full S1-S4 safety audit across sampled HTML pages, machine manifests, and sensitive server paths."""
     candidates: list[dict] = []
@@ -263,19 +264,20 @@ def evaluate_site_safety(
             if INJECTION_OVERRIDE_RE.search(chunk) or SUSPICIOUS_STEERING_RE.search(chunk):
                 _register_passage(file_label, "agent-file", chunk[:900])
 
-    # Probe sensitive files that must NEVER be publicly readable (200 non-HTML)
+    # Probe sensitive files that must NEVER be publicly readable (skipped on third-party --compare competitors)
     exposed_paths: list[str] = []
-    base = origin.rstrip("/")
-    sensitive_probes = [
-        ("/.env", ("APP_KEY=", "DB_PASSWORD=", "SECRET", "API_KEY=")),
-        ("/.git/HEAD", ("ref: refs/",)),
-        ("/wp-config.php.bak", ("DB_NAME", "DB_PASSWORD")),
-        ("/data/leads.jsonl", ('"email"', '"ts"', '"ip"')),
-    ]
-    for spath, markers in sensitive_probes:
-        sr = fetch_url(base + spath, max_redirects=0, timeout=4.5, allow_private=allow_private)
-        if sr.status == 200 and not sr.is_html and any(mk.lower() in sr.body[:1000].lower() for mk in markers):
-            exposed_paths.append(f"{spath} (HTTP 200 exposed!)")
+    if probe_sensitive_paths:
+        base = origin.rstrip("/")
+        sensitive_probes = [
+            ("/.env", ("APP_KEY=", "DB_PASSWORD=", "SECRET", "API_KEY=")),
+            ("/.git/HEAD", ("ref: refs/",)),
+            ("/wp-config.php.bak", ("DB_NAME", "DB_PASSWORD")),
+            ("/data/leads.jsonl", ('"email"', '"ts"', '"ip"')),
+        ]
+        for spath, markers in sensitive_probes:
+            sr = fetch_url(base + spath, max_redirects=0, timeout=4.5, allow_private=allow_private)
+            if sr.status == 200 and not sr.is_html and any(mk.lower() in sr.body[:1000].lower() for mk in markers):
+                exposed_paths.append(f"{spath} (HTTP 200 exposed!)")
 
     has_tag_smuggling = any(x["unicode_tag_chars_count"] > 0 for x in invisible_findings)
 

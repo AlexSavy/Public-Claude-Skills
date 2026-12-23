@@ -52,13 +52,13 @@ def main() -> int:
             try:
                 c_rep = run_agent_readiness_scan(
                     comp_raw,
-                    mode="fast",
+                    mode=args.mode,
                     site_type=report["target"]["site_type"],
-                    max_pages=3,
-                    repeats=2,
+                    max_pages=(args.max_pages if args.max_pages > 0 else None),
                     headless=True,
                     skip_browser=args.skip_browser,
                     allow_private=args.allow_private,
+                    probe_sensitive_paths=False,
                 )
                 competitor_reports.append(c_rep)
             except Exception as exc:

@@ -83,7 +83,7 @@ document.getElementById('scanForm').addEventListener('submit', async (e) => {
   const out = document.getElementById('results');
   btn.disabled = true;
   out.hidden = true;
-  msg.textContent = 'Probing robots.txt (5x jitter), 55 AI bots, protocols, tokens, safety, and headless Chrome A11y tree...';
+  msg.textContent = 'Probing robots.txt, 58 AI bots, protocols, tokens, binary C2PA media provenance, safety, and Chrome A11y tree...';
   try {
     const r = await fetch('/api/v1/scan', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ url, mode }) });
     const d = await r.json();
@@ -163,7 +163,7 @@ class AgentReadinessHTTPHandler(BaseHTTPRequestHandler):
                 "# Agent Readiness Auditor Service\n\n"
                 "> Stateless AI agent readiness, token-cost, accessibility-tree, AEO citability, and safety scanner.\n\n"
                 "## Endpoints\n"
-                "- [Scan API](/api/v1/scan): POST `{\"url\": \"https://example.com\", \"mode\": \"fast\"}` -> full v3.0 (100-check deterministic) JSON report\n"
+                "- [Scan API](/api/v1/scan): POST `{\"url\": \"https://example.com\", \"mode\": \"fast\"}` -> full v3.2 (102-check deterministic) JSON report\n"
                 "- [Dynamic Fix Checklist](/checklist.md): GET `/checklist.md?domain=example.com` -> Markdown report\n"
                 "- [MCP Server Card](/.well-known/mcp/server-card.json): Streamable HTTP MCP at `/mcp`\n"
             )
@@ -175,7 +175,7 @@ class AgentReadinessHTTPHandler(BaseHTTPRequestHandler):
                 "$schema": "https://static.modelcontextprotocol.io/schemas/mcp-server-card/v1.json",
                 "version": "1.0",
                 "protocolVersion": "2025-06-18",
-                "serverInfo": {"name": "agent-readiness-auditor", "title": "AI Agent Readiness Auditor (100 Deterministic URL Checks)", "version": "3.0.0"},
+                "serverInfo": {"name": "agent-readiness-auditor", "title": "AI Agent Readiness Auditor (102 Deterministic URL Checks)", "version": "3.2.0"},
                 "description": "Audit any public website for AI crawler reachability, token efficiency, browser-agent A11y tree, AEO citability, and prompt-injection safety.",
                 "transport": {"type": "streamable-http", "endpoint": "/mcp"},
                 "authentication": {"required": False},
@@ -253,7 +253,7 @@ class AgentReadinessHTTPHandler(BaseHTTPRequestHandler):
                     "result": {
                         "protocolVersion": "2025-06-18",
                         "capabilities": {"tools": {}},
-                        "serverInfo": {"name": "agent-readiness-auditor", "version": "3.0.0"},
+                        "serverInfo": {"name": "agent-readiness-auditor", "version": "3.2.0"},
                     },
                 })
                 return

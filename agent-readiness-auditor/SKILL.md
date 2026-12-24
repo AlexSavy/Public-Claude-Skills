@@ -1,14 +1,14 @@
 ---
 name: agent-readiness-auditor
-description: Run a 100% deterministic, zero-dependency AI Agent Readiness audit from any public website URL (100 automated checks across 8 layers + real desktop Google Chrome CDP). Evaluates 58 AI bots & RFC 9309 robots.txt rules, multi-request HTTP-200 WAF challenge stability, XML sitemap & /.well-known/ 404 hygiene, llms.txt & Markdown content negotiation (Vary: Accept), 5-bucket Token Cost & Signal-to-Noise efficiency, 5-layer Schema.org JSON-LD & live Organization.sameAs, Chrome CDP SSR-vs-JS parity, Browser Accessibility Tree & WebMCP tools, MCP/A2A/ARD/OAuth/UCP protocols, AEO/RAG structure, Full-Page Zipf/Anti-AI forensics, and 8-surface Prompt-Injection / U+E0000 / Secret-Leak safety gates. Returns Peec 5-Level Maturity (Level 0-5), four 0-100 sub-scores, AUDIT_AGENT_READINESS.md, and AGENT_FIX_SPEC.md. Trigger whenever the user asks "is my site agent ready", wants an AI crawler / LLM / browser-agent readiness audit, technical AEO/GEO check, or invokes /agent-readiness-auditor.
-version: 3.1.0
+description: Run a 100% deterministic, zero-dependency AI Agent Readiness audit from any public website URL (102 automated checks across 8 layers + real desktop Google Chrome CDP). Evaluates 58 AI bots & RFC 9309 robots.txt rules, multi-request HTTP-200 WAF challenge stability, XML sitemap & /.well-known/ 404 hygiene, llms.txt & Markdown content negotiation (Vary: Accept), 5-bucket Token Cost & Signal-to-Noise efficiency, 5-layer Schema.org JSON-LD & live Organization.sameAs, Chrome CDP SSR-vs-JS parity, Browser Accessibility Tree & WebMCP tools, MCP/A2A/ARD/OAuth/UCP protocols, AEO/RAG structure, Full-Page Zipf/Anti-AI text forensics, binary Image & Video C2PA / neural provenance (EXIF/XMP/PNG-chunks/MP4-boxes), and 8-surface Prompt-Injection / U+E0000 / Secret-Leak safety gates. Returns Peec 5-Level Maturity (Level 0-5), four 0-100 sub-scores, AUDIT_AGENT_READINESS.md, and AGENT_FIX_SPEC.md. Trigger whenever the user asks "is my site agent ready", wants an AI crawler / LLM / browser-agent readiness audit, technical AEO/GEO check, or invokes /agent-readiness-auditor.
+version: 3.2.0
 ---
 
-# AI Agent Readiness Auditor (`agent-readiness-auditor` v3.1)
+# AI Agent Readiness Auditor (`agent-readiness-auditor` v3.2)
 
 Portable, **CMS-agnostic**, **100% Deterministic Auto-from-URL** AI Agent Readiness auditor for **Claude Code** and **Antigravity** (Windows, macOS, Linux). Requires **only a public URL**, **Python 3.10+ stdlib** (`0` `pip` or `npm` packages), and installed desktop **Google Chrome / Chromium** (driven automatically via pure-stdlib WebSocket CDP). Works out of the box across **WordPress**, **Shopify**, **Webflow**, **Next.js**, **Hugo**, **Joomla**, **Drupal**, and any custom web or SaaS stack.
 
-> **Single-Task Scope (`1 skill = 1 task`):** Every single one of the **100 checks** (`R01–G03`) is computed deterministically from the target URL (`HTTP + TLS + DoH DNS + DOM + Chrome CDP`). Zero server log files, zero dashboard logins (GSC/Cloudflare/Bing), zero subjective guesswork, and **100% Read-Only** (never modifies site files, settings, or DNS, and never submits forms).
+> **Single-Task Scope (`1 skill = 1 task`):** Every single one of the **102 checks** (`R01–G03`) is computed deterministically from the target URL (`HTTP + Bounded HTTP Range + TLS + DoH DNS + DOM + Chrome CDP`). Zero server log files, zero dashboard logins (GSC/Cloudflare/Bing), zero subjective guesswork, and **100% Read-Only** (never modifies site files, settings, or DNS, and never submits forms).
 >
 > **Language Policy:** Conduct all prompts, CLI commands, chat scorecards, and generated `.md` deliverables strictly in **English** (while auditing target websites written in any language).
 
@@ -56,7 +56,7 @@ To keep network and browser behavior 100% transparent to both users and AI agent
 
 ---
 
-### Step 2 — Run the 100-Check Deterministic Engine
+### Step 2 — Run the 102-Check Deterministic Engine
 
 Execute `audit_agent_readiness.py` (prints a compact `<80`-line JSON summary to stdout so your context window stays clean while saving full JSON and Markdown reports to disk):
 
@@ -92,9 +92,9 @@ Using the compact JSON stdout from `audit_agent_readiness.py` (consult [`referen
 3. **Top Prioritized Fixes (`P0` -> `P1` -> `P2` / broken `Exp`):**
    - List the top actionable findings with exact measured evidence and concrete CMS fix.
 4. **Generated Files:** Link directly to:
-   - `AUDIT_AGENT_READINESS_<domain>_<date>.md` (Complete 100-check owner & SEO diagnostic report)
+   - `AUDIT_AGENT_READINESS_<domain>_<date>.md` (Complete 102-check owner & SEO diagnostic report, including binary Image & Video C2PA provenance ledger)
    - `AGENT_FIX_SPEC_<domain>_<date>.md` (Developer tickets + ready-to-paste Coding-Agent Fix Prompt)
-   - `agent_readiness_<domain>_<date>.json` (Full `v3.0.0` machine-readable evidence payload)
+   - `agent_readiness_<domain>_<date>.json` (Full `v3.2.0` machine-readable evidence payload)
 5. **Open the One-Time Feedback Window (Final Interactive Step):**
    - **macOS / Linux:**
      ```bash

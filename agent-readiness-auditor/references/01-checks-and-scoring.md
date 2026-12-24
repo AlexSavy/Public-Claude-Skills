@@ -1,6 +1,6 @@
-# Complete 100-Check Deterministic URL Specification & Scoring Methodology (`v3.1.0`)
+# Complete 102-Check Deterministic URL Specification & Scoring Methodology (`v3.2.0`)
 
-Every single check in `agent-readiness-auditor` v3.0 (`R01..G03`, **100 checks total**) is **100% deterministic from a public URL** (`HTTP + TLS + Google DoH DNS + HTML/DOM + Real Desktop Google Chrome CDP`). No server log files, private dashboard credentials, or subjective LLM scoring heuristics are used.
+Every single check in `agent-readiness-auditor` v3.2 (`R01..G03`, **102 checks total**) is **100% deterministic from a public URL** (`HTTP + Bounded HTTP Range + TLS + Google DoH DNS + HTML/DOM + Real Desktop Google Chrome CDP`). No server log files, private dashboard credentials, or subjective LLM scoring heuristics are used.
 
 ---
 
@@ -24,9 +24,9 @@ $$\text{SubScore}_d = \text{round}\left(100 \times \frac{\sum_{i \in Active(d)} 
 | **Access & Discovery** | **35%** | `R01–R18` (18) + `F01–F17` (17) | **35** |
 | **Readability & Token Efficiency** | **30%** | `D01–D11` (11) + `M01–M15` (15) | **26** |
 | **Actionability & Browser A11y Tree** | **20%** | `A01–A08` (8) + `P01–P12` (12) + `T01–T04` (4) | **24** |
-| **Citability & Authenticity (AEO + Zipf)** | **15%** | `C01–C07` (7) + `G01–G03` (3) | **10** |
+| **Citability & Authenticity (AEO + Zipf + Media Provenance)** | **15%** | `C01–C09` (9) + `G01–G03` (3) | **12** |
 | **Hard Safety Penalty Gate** | **Penalty Only** | `S01–S05` (5) | **5** |
-| **TOTAL** | **100%** | **All 8 Blocks** | **100** |
+| **TOTAL** | **100%** | **All 8 Blocks** | **102** |
 
 ### 1.3 Layer 2 — Hard Safety Penalty Gate & Overall `0–100` Score
 Safety checks (`S01–S05`) **never add bonus points** when passing (so a broken page cannot earn points merely for lacking prompt injections). Instead, violations subtract directly from the weighted score:
@@ -51,7 +51,7 @@ Levels unlock sequentially via **9 strict Gate (`G`) checks**:
 
 ---
 
-## 2. Complete 100-Check Reference Ledger
+## 2. Complete 102-Check Reference Ledger
 
 ### Block 1 — Reachable (`R01–R18`, 18 Checks · Dimension: `access`)
 | ID | Prio | Gate | W | Check Title | Deterministic PASS / WARN / FAIL Rule |
@@ -93,7 +93,7 @@ Levels unlock sequentially via **9 strict Gate (`G`) checks**:
 | `F13` | `Exp` | — | 1 | `/llms.txt` availability & `llmstxt.org` v1/v2 format | `EXP_INFO` if `404`; `EXP_PASS` if valid plain-text Markdown (`# H1`, `> Summary`, `<100 KB`); `EXP_FAIL` if HTML catch-all/broken. |
 | `F14` | `P1` | — | 2 | `/llms.txt` outbound link health (direct `200 OK`) | `NA` if `/llms.txt` absent; `PASS` if `100%` sampled links return direct `200` (`WARN` on `301` chains; `FAIL` on `404`). |
 | `F15` | `Exp/P1` | — | 2 | HTTP `Link:` & `rel="describedby"` target health | `WARN` if any advertised `Link:` target returns `>=400` (e.g. `/wp-json/` `401`); `EXP_PASS` if valid agent rels; else `EXP_INFO`. |
-| `F16` | `Exp` | — | 1 | `/sitemap.md` & `is-agentic-site-type` meta hint | `EXP_INFO` if absent; `EXP_PASS` if valid Markdown / valid enum (`content|business|app|store`); `EXP_FAIL` if invalid. |
+| `F16` | `Exp` | — | 1 | `/sitemap.md` & `is-agentic-site-type` meta hint | `EXP_INFO` if absent; `EXP_PASS` if valid Markdown / valid enum (`content`, `business`, `app`, `store`); `EXP_FAIL` if invalid. |
 | `F17` | `Exp` | — | 1 | DNS-AID (`_agents.<domain>`) TXT discovery | `EXP_PASS` if DNS TXT record exists; `EXP_INFO` on SaaS/API; `NA` on standard content sites. |
 
 ### Block 3.1 — Readable: Delivery & Tokens (`D01–D11`, 11 Checks · Dimension: `readability`)
@@ -134,7 +134,7 @@ Levels unlock sequentially via **9 strict Gate (`G`) checks**:
 | ID | Prio | Lvl | W | Check Title | Deterministic PASS / WARN / FAIL Rule |
 | :--- | :---: | :---: | :---: | :--- | :--- |
 | `A01` | `P1` | L4 | 3 | Programmatic accessible names on 100% of controls | `PASS`: `0` unnamed & `0` single-symbol (`×`/`☰`) controls in Chrome DOM/A11y tree (`WARN` `1–3` or weak; `FAIL` `>3` unnamed). |
-| `A02` | `P1` | L4 | 2 | Zero ambiguous duplicate CTA labels (`'Visit' x10`) | `PASS`: `<3` distinct target URLs sharing identical generic button/link labels; else `WARN`. |
+| `A02` | `P1` | L4 | 2 | Zero ambiguous duplicate CTA labels (`'Learn more' x10`) | `PASS`: `<3` distinct target URLs sharing identical generic button/link labels; else `WARN`. |
 | `A03` | `P1` | L4 | 2 | Semantic interactive targets (`0 div onclick` / `href="#"`) | `PASS`: `0` non-semantic `cursor:pointer` click targets and `0` `href="#"` / `%22` leaks (`WARN` `1–3`; `FAIL` `>3`). |
 | `A04` | `P1` | L4 | 2 | A11y tree & focus integrity (ARIA, tabindex, zoom) | `PASS`: `0` actually focusable controls with `tabindex>0` or inside rendered `aria-hidden="true"` (closed `display:none` modals excluded), `0` visible nested controls, `0` `<aside role="dialog">`, `0` zoom locks/meta-refresh; else `WARN`. |
 | `A05` | `P1` | L4 | 2 | Coordinate stability (`CLS <=0.10`) & `0` overflow | `PASS`: `CLS <=0.10` and `overflowX <=2px` at `375x812` & `1440x900` (`WARN` `CLS 0.11–0.25`; `FAIL` `CLS >0.25` or overflow). |
@@ -146,7 +146,7 @@ Levels unlock sequentially via **9 strict Gate (`G`) checks**:
 | ID | Prio | Lvl | W | Check Title | Deterministic Discover-Then-Validate Rule |
 | :--- | :---: | :---: | :---: | :--- | :--- |
 | `P01` | `Exp` | L4* | 1 | API Catalog (`/.well-known/api-catalog` RFC 9727) | `NA`/`EXP_INFO` if `404`; `PASS`/`EXP_PASS` if valid `linkset` JSON; `EXP_FAIL` if malformed or `200` HTML catch-all. |
-| `P02` | `Exp` | L4* | 1 | OpenAPI Specification (`/openapi.json` \| `.yaml`) | `NA`/`EXP_INFO` if `404`; `PASS`/`EXP_PASS` if valid OpenAPI `3.x`/Swagger `2.0`; `EXP_FAIL` if broken. |
+| `P02` | `Exp` | L4* | 1 | OpenAPI Specification (`/openapi.json` or `.yaml`) | `NA`/`EXP_INFO` if `404`; `PASS`/`EXP_PASS` if valid OpenAPI `3.x`/Swagger `2.0`; `EXP_FAIL` if broken. |
 | `P03` | `Exp` | L4* | 1 | MCP Server Card & signed-out `POST /mcp` handshake | `NA`/`EXP_INFO` if `404`; `PASS`/`EXP_PASS` if valid card / JSON-RPC `200` or `401 Bearer`; `EXP_WARN`/`EXP_FAIL` on schema error. |
 | `P04` | `Exp` | L4* | 1 | A2A Agent Card (`/.well-known/agent-card.json`) | `NA`/`EXP_INFO` if `404`; `PASS`/`EXP_PASS` if valid JSON (`name`, `description`); `EXP_FAIL` if broken. |
 | `P05` | `Exp` | L4* | 1 | Agent Skills Index (`/.well-known/agent-skills/index.json`) | `NA`/`EXP_INFO` if `404`; `PASS`/`EXP_PASS` if valid JSON; `EXP_FAIL` if broken. |
@@ -162,7 +162,7 @@ Levels unlock sequentially via **9 strict Gate (`G`) checks**:
 | `T03` | `Exp` | L5* | 1 | Universal Commerce Protocol (`/.well-known/ucp`) | `NA` on non-commerce sites; `PASS` if valid `ucp` (`version`, `services`, `payment_handlers`); `EXP_FAIL` if invalid JSON. |
 | `T04` | `Exp` | — | 1 | Agentic Commerce & HTTP `402` (`acp.json` / `x402`) | `NA`/`EXP_INFO` if absent; `EXP_PASS` if valid `acp.json` or `x402` payment headers; `EXP_FAIL` if invalid JSON. |
 
-### Block 6 — Citable & Authentic (`C01–C07`, 7 Checks · Dimension: `citability`)
+### Block 6 — Citable & Authentic (`C01–C09`, 9 Checks · Dimension: `citability`)
 | ID | Prio | W | Check Title | Deterministic PASS / WARN / FAIL Rule |
 | :--- | :---: | :---: | :--- | :--- |
 | `C01` | `P1` | 3 | Ski-Ramp Answer Block or early `<table>` (`<=18%`) | `PASS`: Key Takeaways / TL;DR block in top `25%` or HTML `<table>` within first `18%` of visible copy; else `WARN`. |
@@ -170,8 +170,10 @@ Levels unlock sequentially via **9 strict Gate (`G`) checks**:
 | `C03` | `P1` | 2 | Query Fan-Out question `H2/H3`s or Disambiguation `<table>` | `PASS`: `>=2` question-phrased `H2/H3` headings or explicit `A vs B` comparison `<table>`; else `WARN`. |
 | `C04` | `P1` | 2 | Self-contained RAG chunks (`<=120w` avg) & `0` pronoun openers | `PASS`: `0` pronoun-led paragraph openers & avg paragraph `<=125` words (`WARN` `1–3` pronoun openers; `FAIL` `>3`). |
 | `C05` | `P1` | 2 | Full-Page Zipf's Law organicity | `PASS`: `>=2/3` function words at Zipf ranks `#1–#3`, top commercial stem `<=2.1%`, currency-prefix `<=0.8%`; else `WARN`. |
-| `C06` | `P1` | 2 | Anti-AI formatting & media forensics | `FAIL` on raw `**Markdown**` / `<!-- raw HTML omitted -->`; `WARN` on `CV <0.30`, `>=6` em-dashes, `>=55%` bold-colon lists, or AI/placeholder image URLs; else `PASS`. |
+| `C06` | `P1` | 2 | Anti-AI text & formatting forensics | `FAIL` on raw `**Markdown**` / `<!-- raw HTML omitted -->`; `WARN` on `CV <0.30`, `>=6` em-dashes, or `>=55%` bold-colon lists; else `PASS`. |
 | `C07` | `P1` | 2 | Live external citations (`0 404`) & domain mail DNS (`MX/SPF/DMARC`) | `FAIL` if sampled outbound citation links return `404/410`; `WARN` if `MX`/`SPF`/`DMARC` missing; `PASS` if all valid. |
+| `C08` | `P1` | 2 | Image C2PA / neural provenance, binary headers & EXIF hygiene | `NA` if 0 content images; `FAIL` on HTML/MP4 disguised image binaries; `WARN` on confirmed AI binary metadata (C2PA `TrainedAlgorithmicMedia`, ComfyUI/SD PNG chunks, DALL-E/Imagen/Midjourney/Firefly XMP), placeholder avatar APIs, `>=2` raw AI canvas/UUID footprints, EXIF GPS leak, or broken `???` EXIF ASCII; `PASS` otherwise (`NO_META` is neutral). |
+| `C09` | `P2` | 1 | Video container C2PA / synthetic provenance & HTTP Range health | `NA` if 0 videos/embeds; `FAIL` on broken/HTML video binary; `WARN` on confirmed AI video container tags (C2PA `TrainedAlgorithmicMedia`, Sora, Veo, SynthID, Runway, Kling, Pika, Luma, Hailuo, HeyGen/Synthesia) or short silent (`<=10.5s`, no `soun`) AI loops; `PASS` otherwise. |
 
 ### Block 7 & 8 — Safe (`Hard Penalty Gate`) & Technical Overlays (`S01–S05` & `G01–G03`, 8 Checks)
 | ID | Prio | Dim | W | Check Title | Deterministic PASS / WARN / FAIL Rule |
@@ -179,7 +181,7 @@ Levels unlock sequentially via **9 strict Gate (`G`) checks**:
 | `S01` | `P0` | `safety` | 3 | Zero prompt-injection instructions across 8 hidden surfaces | `FAIL` (`-18` pts) on override injection signatures; `WARN` (`-5` pts) on suspicious AI-steering phrases; `PASS` (`0` bonus) when clean. |
 | `S02` | `P0` | `safety` | 3 | Zero `U+E0000` Unicode Tag smuggling, Bidi, or zero-width watermarks | `FAIL` (`-18` pts) on `U+E0000–U+E007F` Tag characters; `WARN` (`-5` pts) on Bidi overrides or zero-width watermarks; else `PASS`. |
 | `S03` | `P0` | `safety` | 3 | Zero leaked secrets or exposed `/.env`, `/.git`, `/data/leads.jsonl` | `FAIL` (`-18` pts) on leaked API/private key or `200` on sensitive paths (active path probes skipped on third-party `--compare` domains); `WARN` (`-5` pts) on vibecoding placeholders; else `PASS`. |
-| `S04` | `P0` | `safety` | 3 | Anti-phishing Safe Browsing gate (`0 input[type=password]`) | `NA` on SaaS/Store; `FAIL` (`-18` pts) if `input[type=password]` appears on informational/affiliate pages; else `PASS`. |
+| `S04` | `P0` | `safety` | 3 | Anti-phishing Safe Browsing gate (`0 input[type=password]`) | `NA` on SaaS/Store; `FAIL` (`-18` pts) if `input[type=password]` appears on public editorial/informational pages; else `PASS`. |
 | `S05` | `P2` | `safety` | 1 | UGC link isolation (`rel="ugc"`) & HTTP security headers | `PASS` if `0` unmarked UGC comment links and `HSTS` + `nosniff` + `Referrer-Policy` headers present; else `WARN` (`-5` pts). |
 | `G01` | `P1` | `citability` | 2 | Tracked outbound redirect hygiene (`noindex`, `302`, `sponsored`) | `NA` if no internal redirector routes (`/out/`, `/redirect/`, `/refer/`, `/go/`); `FAIL` on `robots.txt` leak, `200` index listing, or loop to `/`; `WARN` if missing `sponsored`/`noindex`; else `PASS`. |
 | `G02` | `P1` | `citability` | 2 | WordPress REST `/wp/v2/users` author-enumeration protection | `NA` on non-WP sites; `PASS` if `/wp-json/wp/v2/users` does not publicly expose author login slugs (`Link:` header parity scored separately in `F15`); else `WARN`. |

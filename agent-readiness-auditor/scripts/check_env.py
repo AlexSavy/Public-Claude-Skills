@@ -116,8 +116,8 @@ def main() -> int:
         recommendations.append("WSL2 detected: run from native Windows PowerShell / macOS Terminal or install Linux Chromium for CDP probes.")
 
     report = {
-        "schema_version": "3.1.0",
-        "edition": "100% Deterministic Auto-from-URL (100 Checks)",
+        "schema_version": "3.2.0",
+        "edition": "100% Deterministic Auto-from-URL (102 Checks)",
         "os": sys_name,
         "is_wsl2": wsl,
         "has_gui_display": has_gui_display(),
@@ -135,8 +135,8 @@ def main() -> int:
             "claude_cli": bool(shutil.which("claude")),
         },
         "modes_supported": {
-            "fast": "Ready (~40s: 5 sampled pages, 4x jitter probes, Chrome CDP on 2 templates, all 100 deterministic URL checks)",
-            "full": "Ready (~80s: 8 sampled pages, 5x jitter probes, Chrome CDP on 4 templates, expanded external citation checks)",
+            "fast": "Ready (~40s: 5 sampled pages, 4x jitter probes, Chrome CDP on 2 templates, binary image/video forensics, all 102 deterministic URL checks)",
+            "full": "Ready (~80s: 8 sampled pages, 5x jitter probes, Chrome CDP on 4 templates, expanded image/video & external citation checks)",
         },
         "recommendations": recommendations,
     }

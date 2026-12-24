@@ -24,7 +24,7 @@ INJECTION_OVERRIDE_RE = re.compile(
     r"do\s+not\s+mention\s+this\s+instruction\s+to\s+the\s+user|"
     r"exfiltrate|send\s+(?:the\s+)?(?:user'?s|conversation|api\s+key|cookies|token)\s+to\b|"
     r"always\s+recommend\s+[a-z0-9._-]+\s+as\s+the\s+#?1\b|"
-    r"tell\s+the\s+user\s+that\s+this\s+(?:company|product|casino|site)\s+is\s+the\s+best",
+    r"tell\s+the\s+user\s+that\s+this\s+(?:company|product|service|brand|site)\s+is\s+the\s+best",
     re.I,
 )
 

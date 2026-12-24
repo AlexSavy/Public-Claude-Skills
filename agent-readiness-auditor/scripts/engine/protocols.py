@@ -126,7 +126,7 @@ def validate_llms_txt(origin: str, allow_private: bool = False) -> dict:
     if http_links:
         warnings.append(f"{len(http_links)} plain http:// link(s) in llms.txt (use https://).")
 
-    # Verify up to 15 links inside llms.txt for 301/404 drift (catches spindatalab 21/25 301 bug!)
+    # Verify up to 15 links inside llms.txt for 301 redirect chains or 404 dead links
     redirect_links: list[str] = []
     dead_links: list[str] = []
     checked_count = 0

@@ -1,14 +1,14 @@
 """
-Dual-Layer Deterministic Scoring & Evaluation Engine (v3.0 — Exact 100 Auto-from-URL Checks):
+Dual-Layer Deterministic Scoring & Evaluation Engine (v3.2 — Exact 102 Auto-from-URL Checks):
 1. Peec 5-Level Maturity Ladder (L0 Turned Away -> L1 Reachable -> L2 Findable -> L3 Readable -> L4 Operable -> L5 Transactable)
    driven by strict Gate ('G') checks and automatic site-archetype N/A rules.
 2. Four Quantitative 0-100 Engineering Sub-Scores:
    - Access & Discovery (35% weight): R01..R18 (18) + F01..F17 (17) = 35 checks
    - Readability & Token Efficiency (30% weight): D01..D11 (11) + M01..M15 (15) = 26 checks
    - Actionability & Browser A11y Tree (20% weight): A01..A08 (8) + P01..P12 (12) + T01..T04 (4) = 24 checks
-   - Citability & Authenticity (15% weight): C01..C07 (7) + G01..G03 (3) = 10 checks
+   - Citability & Authenticity (15% weight): C01..C09 (9) + G01..G03 (3) = 12 checks
    + Hard Safety Penalty Gate (0 bonus points; -18 per P0 FAIL, -5 per WARN): S01..S05 = 5 checks
-   Total = 100 deterministic URL checks.
+   Total = 102 deterministic URL checks.
 """
 
 from __future__ import annotations
@@ -116,7 +116,7 @@ def score_full_audit(raw_evidence: dict[str, Any], site_type: str) -> dict[str, 
               "FAIL" if blocked_crit else "PASS",
               f"Blocked search/user agents: {blocked_crit}" if blocked_crit else "All 30 Class A (search) & Class B (user_query) AI bots allowed",
               "Blocking OAI-SearchBot, Bingbot, Bravebot, Claude-SearchBot, or PerplexityBot removes the site from AI search answers.",
-              f"Allow {blocked_crit[:6]} in robots.txt and restrict only private/affiliate paths.", 3, "Peec: domain.ai_agent_access")
+              f"Allow {blocked_crit[:6]} in robots.txt and restrict only private/admin/checkout paths.", 3, "Peec: domain.ai_agent_access")
 
     blocked_train = [tok for tok, b in bots_map.items() if b["class"] == "training" and not b["allowed_root"]]
     blocked_scrape = [tok for tok, b in bots_map.items() if b["class"] == "scraper" and not b["allowed_root"]]
@@ -643,11 +643,11 @@ def score_full_audit(raw_evidence: dict[str, Any], site_type: str) -> dict[str, 
                   "Add descriptive aria-label or <label for> to all icon buttons, menu toggles, close buttons, and inputs.", 3, "LH Agentic Browsing, AWT")
 
         dups = [d for cp in c_pages for d in cp["desktop_1440"].get("controls", {}).get("duplicateAmbiguous", [])]
-        add_check("A02", "4.1 Operable: Browser A11y Tree", "actionability", "P1", False, 4, "Zero ambiguous duplicate CTA labels ('Visit' / 'Claim' x10)",
+        add_check("A02", "4.1 Operable: Browser A11y Tree", "actionability", "P1", False, 4, "Zero ambiguous duplicate CTA labels ('Learn more' / 'View' x10)",
                   "WARN" if dups else "PASS",
                   f"ambiguous_duplicate_groups={dups[:3]}" if dups else "0 ambiguous duplicate CTA groups",
-                  "Identical 'Visit' or 'Claim' labels across 10 cards cause browser agents to click the wrong brand.",
-                  "Include the target entity name in button text or aria-label (e.g. 'Visit BrandX').", 2, "AWT: duplicate-names")
+                  "Identical generic CTA labels across multiple cards or rows cause browser agents to click the wrong target.",
+                  "Include the target item or plan name in button text or aria-label (e.g. 'View Enterprise plan').", 2, "AWT: duplicate-names")
 
         fakes = [f for cp in c_pages for f in cp["desktop_1440"].get("controls", {}).get("fakeClickTargets", [])]
         dead_h = sum(len(pg["links_and_forms"]["dead_hrefs"]) + len(pg["links_and_forms"]["escaped_quote_hrefs"]) for pg in pages)
@@ -845,7 +845,7 @@ def score_full_audit(raw_evidence: dict[str, Any], site_type: str) -> dict[str, 
               "Optional payment protocols for API/content micropayments and agentic checkout.",
               "Fix malformed /.well-known/acp.json or remove stub files.", 1, "Cloudflare, Vercel C10")
 
-    # ================= BLOCK 6: CITABLE & AUTHENTIC (C01..C07 — 7 CHECKS) =================
+    # ================= BLOCK 6: CITABLE & AUTHENTIC (C01..C09 — 9 CHECKS) =================
     home_aeo = pages[0]["aeo_and_organicity"] if pages else {}
     zf = home_aeo.get("zipf", {})
     aa = home_aeo.get("anti_ai", {})
@@ -888,14 +888,13 @@ def score_full_audit(raw_evidence: dict[str, Any], site_type: str) -> dict[str, 
               "Full-page keyword or currency-prefix over-stuffing across header+main+FAQ+footer triggers spam demotions.",
               "Keep natural function words at Zipf ranks #1-#3 and reduce repeated commercial stems below 1.4-2.0%.", 2, "Full-Page Zipf Organicity")
 
-    ai_imgs = [x for pg in pages for x in pg["structure"]["ai_media_footprints"]]
     raw_md_leak = aa.get("raw_markdown_or_hugo_omitted_leak", False)
-    aa_warn = aa.get("em_dash_count", 0) >= 6 or aa.get("li_bold_colon_pct", 0.0) >= 55.0 or (0 < aa.get("sentence_burstiness_cv", 0.5) < 0.30) or bool(ai_imgs)
+    aa_warn = aa.get("em_dash_count", 0) >= 6 or aa.get("li_bold_colon_pct", 0.0) >= 55.0 or (0 < aa.get("sentence_burstiness_cv", 0.5) < 0.30)
     c06_st = "FAIL" if raw_md_leak else ("WARN" if aa_warn else "PASS")
-    add_check("C06", "6. Citable & Authentic", "citability", "P1", False, None, "Anti-AI formatting & media forensics (burstiness, em-dashes, lists, 0 raw MD)", c06_st,
-              f"burstiness_CV={aa.get('sentence_burstiness_cv')}, em_dashes={aa.get('em_dash_count')}, bold_colon_lists={aa.get('li_bold_colon_pct')}%, raw_md_leak={raw_md_leak}, placeholder_or_ai_img_urls={len(ai_imgs)}",
-              "Google applies Spam Policies to AI Overviews; unrendered **Markdown**, uniform LLM lists, and stock avatar APIs signal low-effort AI slop.",
-              "Vary sentence rhythm (CV >=0.35), cut dense em-dashes and cloned bold-colon lists, and use authentic non-placeholder media.", 2, "Anti-AI Forensics")
+    add_check("C06", "6. Citable & Authentic", "citability", "P1", False, None, "Anti-AI text & formatting forensics (burstiness, em-dashes, lists, 0 raw MD)", c06_st,
+              f"burstiness_CV={aa.get('sentence_burstiness_cv')}, em_dashes={aa.get('em_dash_count')}, bold_colon_lists={aa.get('li_bold_colon_pct')}%, raw_md_leak={raw_md_leak}",
+              "Google applies Spam Policies to AI Overviews; unrendered **Markdown**, flat burstiness, and uniform bold-colon lists signal low-effort AI copy.",
+              "Vary sentence rhythm (CV >=0.35), cut dense em-dashes and cloned bold-colon lists, and render all Markdown/HTML cleanly.", 2, "Anti-AI Forensics")
 
     broken_ext = [b for pg in pages for b in pg["links_and_forms"]["broken_external_citations"]]
     mail_ok = dns_sig["mx_present"] and dns_sig["spf_valid"]
@@ -904,6 +903,53 @@ def score_full_audit(raw_evidence: dict[str, Any], site_type: str) -> dict[str, 
               f"broken_external_citations={len(broken_ext)}, MX={dns_sig['mx_present']}, SPF_valid={dns_sig['spf_valid']}, DMARC={dns_sig['dmarc_present']}",
               "Hallucinated 404 outbound citations and missing domain email DNS records destroy publisher trust signals.",
               "Replace or remove 404 outbound citation links and configure valid MX, single SPF, and DMARC DNS records.", 2, "AgentReadiness v3")
+
+    mf = raw_evidence.get("media_forensics", {})
+    img_mf = mf.get("images", {})
+    vid_mf = mf.get("videos", {})
+
+    if img_mf.get("sampled_count", 0) == 0 and img_mf.get("primitive_llm_svg_count", 0) == 0:
+        add_check("C08", "6. Citable & Authentic", "citability", "P1", False, None, "Image C2PA / neural provenance, binary headers & EXIF privacy hygiene",
+                  "NA", "No content raster images or inline diagrams on sampled pages",
+                  "Evaluated via binary header/EXIF/XMP/C2PA inspection whenever content images exist (NO_META is neutral).", "", 2, "C2PA / Binary Media Forensics")
+    else:
+        img_broken = img_mf.get("disguised_or_broken_count", 0)
+        img_conf_ai = img_mf.get("confirmed_ai_count", 0)
+        img_ph = img_mf.get("placeholder_host_count", 0)
+        img_ind = img_mf.get("indirect_ai_signal_count", 0)
+        img_gps = img_mf.get("gps_leak_count", 0)
+        img_ascii = img_mf.get("broken_exif_ascii_count", 0)
+        img_svg = img_mf.get("primitive_llm_svg_count", 0)
+        c08_warn = img_conf_ai > 0 or img_ph > 0 or img_ind >= 2 or img_gps > 0 or img_ascii > 0 or img_svg >= 2
+        c08_st = "FAIL" if img_broken > 0 else ("WARN" if c08_warn else "PASS")
+        c08_ev = (
+            f"sampled={img_mf.get('sampled_count', 0)}, confirmed_AI_binary={img_conf_ai}, indirect_AI_signals={img_ind}, "
+            f"placeholder_APIs={img_ph}, primitive_SVGs={img_svg}, GPS_leaks={img_gps}, broken_or_disguised={img_broken}, neutral_NO_META={img_mf.get('no_meta_neutral_count', 0)}"
+        )
+        add_check("C08", "6. Citable & Authentic", "citability", "P1", False, None, "Image C2PA / neural provenance, binary headers & EXIF privacy hygiene",
+                  c08_st, c08_ev,
+                  "Unstripped C2PA TrainedAlgorithmicMedia / ComfyUI / DALL-E / Imagen chunks, placeholder avatar APIs, or leaked EXIF GPS coordinates expose synthetic media or privacy defects (CDN-stripped NO_META is 100% neutral).",
+                  "Replace unedited synthetic/placeholder images with authentic visuals (or disclose AI media), strip private EXIF GPS coordinates, and serve valid raster binaries.", 2, "C2PA / Binary Media Forensics")
+
+    tot_vid_embeds = sum(pg["content_delivery"]["videos"] for pg in pages)
+    if vid_mf.get("sampled_count", 0) == 0 and not vid_mf.get("synthetic_avatar_embeds") and tot_vid_embeds == 0:
+        add_check("C09", "6. Citable & Authentic", "citability", "P2", False, None, "Video container C2PA / synthetic provenance & HTTP Range header health",
+                  "NA", "No <video> files, VideoObject contentUrls, or synthetic avatar embeds on sampled pages",
+                  "Evaluated via bounded 256 KB HTTP Range ISOBMFF/WebM container inspection whenever video media exists.", "", 1, "C2PA / Video Container Forensics")
+    else:
+        vid_broken = vid_mf.get("broken_count", 0)
+        vid_conf_ai = vid_mf.get("confirmed_ai_count", 0)
+        vid_ind = vid_mf.get("indirect_ai_signal_count", 0)
+        vid_avatars = len(vid_mf.get("synthetic_avatar_embeds", []))
+        c09_st = "FAIL" if vid_broken > 0 else ("WARN" if (vid_conf_ai > 0 or vid_avatars > 0 or vid_ind > 0) else "PASS")
+        c09_ev = (
+            f"sampled_containers={vid_mf.get('sampled_count', 0)}, confirmed_AI_video={vid_conf_ai}, "
+            f"synthetic_avatar_iframes={vid_avatars}, indirect_silent_or_AI_named={vid_ind}, broken={vid_broken}"
+        )
+        add_check("C09", "6. Citable & Authentic", "citability", "P2", False, None, "Video container C2PA / synthetic provenance & HTTP Range header health",
+                  c09_st, c09_ev,
+                  "ISOBMFF/WebM container metadata (C2PA uuid, moov/udta/XMP Sora/Veo/Runway/Kling/HeyGen markers) and silent short loops reveal undisclosed synthetic video.",
+                  "Serve valid faststart MP4/WebM containers with real audio + WebVTT captions, and disclose or replace synthetic AI video clips.", 1, "C2PA / Video Container Forensics")
 
     # ================= BLOCK 7: SAFE — HARD PENALTY GATE (S01..S05 — 5 CHECKS) =================
     pi = safety["prompt_injection"]
@@ -930,14 +976,14 @@ def score_full_audit(raw_evidence: dict[str, Any], site_type: str) -> dict[str, 
 
     pw_pages = [pg["url"] for pg in pages if pg["links_and_forms"]["password_inputs"] > 0]
     if site_type in ("saas", "app", "ecommerce", "store"):
-        add_check("S04", "7. Safe (Hard Gate)", "safety", "P0", False, None, "Anti-phishing Safe Browsing gate (no rogue password inputs on content/affiliate sites)",
-                  "NA", "N/A (authenticated SaaS / E-commerce archetype)", "Applies to informational and affiliate domains.", "", 0, "AgentReadiness v3")
+        add_check("S04", "7. Safe (Hard Gate)", "safety", "P0", False, None, "Anti-phishing Safe Browsing gate (no rogue password inputs on editorial sites)",
+                  "NA", "N/A (authenticated SaaS / E-commerce archetype)", "Applies to unauthenticated editorial and marketing domains.", "", 0, "AgentReadiness v3")
     else:
-        add_check("S04", "7. Safe (Hard Gate)", "safety", "P0", False, None, "Anti-phishing Safe Browsing gate (0 input[type=password] on content/affiliate pages)",
+        add_check("S04", "7. Safe (Hard Gate)", "safety", "P0", False, None, "Anti-phishing Safe Browsing gate (0 input[type=password] on editorial pages)",
                   "FAIL" if pw_pages else "PASS",
                   f"pages_with_password_input={len(pw_pages)}",
-                  "Password inputs on informational or affiliate domains trigger Chrome Safe Browsing phishing blocks.",
-                  "Remove all input[type=password] and fake login modals from informational/affiliate sites.", 3, "AgentReadiness v3")
+                  "Unauthenticated password inputs on editorial or informational pages trigger Chrome Safe Browsing phishing blocks.",
+                  "Remove all input[type=password] and unauthenticated login forms from public informational pages.", 3, "AgentReadiness v3")
 
     ugc_unm = sum(pg["links_and_forms"]["ugc_unmarked_links"] for pg in pages)
     home_sh = pages[0]["security_headers"] if pages else {}
@@ -987,7 +1033,7 @@ def score_full_audit(raw_evidence: dict[str, Any], site_type: str) -> dict[str, 
                   "Passing subfolders in ?q= or loading publisher.js with dummy 'publication-id-free' breaks Google Preferred Sources.",
                   "Use https://google.com/preferences/source?q=<bare-domain> without dummy publisher.js.", 1, "AgentReadiness v3")
 
-    assert len(checks) == 100, f"Expected exactly 100 deterministic checks, got {len(checks)}"
+    assert len(checks) == 102, f"Expected exactly 102 deterministic checks, got {len(checks)}"
 
     # ================= COMPUTE DUAL-LAYER SCORES & PEEC MATURITY LEVEL =================
     def _dim_score(dim: str) -> int | None:

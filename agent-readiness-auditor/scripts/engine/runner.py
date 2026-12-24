@@ -26,6 +26,7 @@ from .http_probe import (
     run_stability_series,
     validate_public_url,
 )
+from .media_forensics import audit_site_media_provenance
 from .protocols import probe_all_agent_protocols, probe_dns_signals, validate_link_headers, validate_llms_txt
 from .safety import evaluate_site_safety
 from .scorer import score_full_audit
@@ -74,7 +75,7 @@ def build_coding_agent_fix_prompt(domain: str, scored: dict[str, Any], cms: str)
     """Generate a paste-ready prompt for Claude Code / Antigravity / Cursor to fix top findings."""
     top = scored.get("top_fixes", [])[:10]
     if not top:
-        return f"All 100 deterministic Agent Readiness checks pass on {domain} ({scored['peec_maturity']['label']}, {scored['scores']['overall']}/100)."
+        return f"All {DETERMINISTIC_CHECK_COUNT} deterministic Agent Readiness checks pass on {domain} ({scored['peec_maturity']['label']}, {scored['scores']['overall']}/100)."
     lines = [
         f"Make {domain} ({cms}) AI-agent ready (current: {scored['peec_maturity']['label']}, score {scored['scores']['overall']}/100).",
         "Fix these deterministically verified findings in priority order and re-verify each with curl / headless Chrome:",
@@ -288,6 +289,13 @@ def run_agent_readiness_scan(
         probe_sensitive_paths=probe_sensitive_paths,
     )
 
+    # 8b. Binary Image & Video Provenance, C2PA & AI-Generation Forensics (C08 / C09)
+    media_report = audit_site_media_provenance(
+        raw_pages_for_safety_and_cdp,
+        mode=mode,
+        allow_private=allow_private,
+    )
+
     # 9. Real Google Chrome CDP Agent View (SSR vs JS, A11y tree, duplicate buttons, CLS, WebMCP, Read-Only calculator NaN check)
     if skip_browser:
         cdp_report = {"available": False, "reason": "Skipped via --skip-browser"}
@@ -338,6 +346,7 @@ def run_agent_readiness_scan(
         "nlweb_probe": nlweb_probe,
         "has_x402_header": has_x402_header,
         "pages": pages_analyzed,
+        "media_forensics": media_report,
         "safety": safety_report,
         "cdp": cdp_report,
     }

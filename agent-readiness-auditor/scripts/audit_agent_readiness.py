@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-CLI Entry Point for AI Agent Readiness Auditor v3.0 (`agent-readiness-auditor`).
-100% Deterministic Auto-from-URL Edition (100 Checks, 0 pip dependencies, Windows/macOS/Linux).
+CLI Entry Point for AI Agent Readiness Auditor v3.2 (`agent-readiness-auditor`).
+100% Deterministic Auto-from-URL Edition (102 Checks, 0 pip dependencies, Windows/macOS/Linux).
 Optimized for Claude Code and Antigravity: writes complete Markdown & JSON deliverables to disk
 while printing a compact, token-efficient executive JSON summary to stdout.
 """
@@ -23,7 +23,7 @@ from engine.runner import run_agent_readiness_scan  # noqa: E402
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Run 100 deterministic Auto-from-URL AI Agent Readiness checks on any public website.")
+    ap = argparse.ArgumentParser(description="Run 102 deterministic Auto-from-URL AI Agent Readiness checks on any public website.")
     ap.add_argument("--url", required=True, help="Target website URL or domain (e.g. https://example.com)")
     ap.add_argument("--mode", choices=("fast", "full"), default="fast", help="Deterministic scan depth: fast (~40s, 5 pages) or full (~80s, 8 pages)")
     ap.add_argument("--type", default="auto", choices=("auto", "content", "affiliate", "saas", "api", "app", "ecommerce", "store", "business"), help="Site archetype override")
@@ -88,6 +88,7 @@ def main() -> int:
 
     home_pg = report["evidence"]["pages"][0] if report["evidence"]["pages"] else {}
     home_tok = home_pg.get("tokens", {})
+    mf = report["evidence"].get("media_forensics", {})
     summary = {
         "schema_version": report["schema_version"],
         "domain": report["target"]["domain"],
@@ -106,6 +107,13 @@ def main() -> int:
             "main_tokens": home_tok.get("main_tokens", 0),
             "content_share_pct": home_tok.get("content_share_pct", 0.0),
             "starts_at_token": home_tok.get("starts_at_token", 0),
+        },
+        "media_provenance": {
+            "images_sampled": mf.get("images", {}).get("sampled_count", 0),
+            "images_confirmed_ai": mf.get("images", {}).get("confirmed_ai_count", 0),
+            "images_indirect_ai": mf.get("images", {}).get("indirect_ai_signal_count", 0),
+            "videos_sampled": mf.get("videos", {}).get("sampled_count", 0),
+            "videos_confirmed_ai": mf.get("videos", {}).get("confirmed_ai_count", 0),
         },
         "top_fixes": [
             f"[{f['priority']} {f['id']}] {f['title']} — {f['evidence']}"

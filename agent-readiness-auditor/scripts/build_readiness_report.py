@@ -1,5 +1,5 @@
 """
-Markdown Report & Developer Fix-Spec Builder for agent-readiness-auditor (v3.0 — 100 Deterministic URL Checks).
+Markdown Report & Developer Fix-Spec Builder for agent-readiness-auditor (v3.2 — 102 Deterministic URL Checks).
 Produces:
   1. AUDIT_AGENT_READINESS_<domain>_<date>.md — Owner + SEO + Engineering diagnostic report
   2. AGENT_FIX_SPEC_<domain>_<date>.md — Prioritized P0 -> P1 -> P2 / Exp engineering tickets + paste-ready Coding-Agent Prompt
@@ -67,7 +67,7 @@ def build_markdown_reports(
     date_s = report["checked_at"][:10]
 
     a_lines: list[str] = [
-        f"# AI Agent Readiness Audit Report (v3.0 Deterministic URL Edition) — `{dom}`",
+        f"# AI Agent Readiness Audit Report (v3.2 Deterministic URL Edition) — `{dom}`",
         "",
         f"- **Checked At:** `{report['checked_at']}` · **Mode:** `{report['mode']}` (`{report['duration_ms']} ms`) · **Checks Evaluated:** `{cnt['total_checks']}` (`100%` Auto-from-URL)",
         f"- **Target URL:** {tgt['final_url']} · **Detected Stack:** `{cms}` · **Archetype:** `{stype}`",
@@ -77,12 +77,12 @@ def build_markdown_reports(
         "",
         "## 1. Dual-Layer Executive Scorecard",
         "",
-        "| Dimension | Score | Weight | Scope (100 Deterministic URL Checks) |",
+        "| Dimension | Score | Weight | Scope (102 Deterministic URL Checks) |",
         "| :--- | :---: | :---: | :--- |",
         f"| **Access & Discovery** (`R01–R18`, `F01–F17`) | **`{sc['access_and_discovery']}/100`** | 35% | `robots.txt` RFC 9309, 58 AI bots, WAF jitter stability, XML sitemap, honest 404s, `llms.txt`, `Link:` |",
         f"| **Readability & Token Efficiency** (`D01–D11`, `M01–M15`) | **`{sc['readability_and_tokens']}/100`** | 30% | SSR vs JS parity, 5-bucket Token Cost, `Vary: Accept` Markdown, 5-layer JSON-LD & live `sameAs` |",
         f"| **Actionability & Browser A11y Tree** (`A01–A08`, `P01–P12`, `T01–T04`) | **`{sc['actionability_and_a11y']}/100`** | 20% | Chrome CDP Accessibility Tree, duplicate CTAs, CLS, forms, `NaN` safety, WebMCP/MCP/OAuth/UCP |",
-        f"| **Citability & Authenticity** (`C01–C07`, `G01–G03`) | **`{sc['citability_and_aeo']}/100`** | 15% | Ski-Ramp early `<table>`, intro entity density, Fan-Out H2s, Full-Page Zipf, Anti-AI, outbound & REST hygiene |",
+        f"| **Citability & Authenticity** (`C01–C09`, `G01–G03`) | **`{sc['citability_and_aeo']}/100`** | 15% | Ski-Ramp `<table>`, entity density, Fan-Out H2s, Full-Page Zipf, Anti-AI, binary Image/Video C2PA forensics |",
         f"| **Safety Hard Penalty Gate** (`S01–S05`) | **`{sc['safety_gate']}`** | Penalty (`-{sc['safety_penalty_applied']}`) | 8-surface Prompt Injection, `U+E0000` Unicode Tag smuggling, secret/path leaks, anti-phishing |",
         "",
         f"**Counts:** `{cnt['p0_fail']}` P0 Critical · `{cnt['p1_fail']}` P1 High · `{cnt['warnings']}` Warnings · `{cnt['passed']}` Passed · `{cnt['info_or_na']}` Optional/N/A",
@@ -149,9 +149,50 @@ def build_markdown_reports(
     else:
         a_lines.append(f"> Chrome CDP inspection skipped: `{cdp.get('reason', 'n/a')}`\n")
 
+    mf = ev.get("media_forensics", {})
+    img_mf = mf.get("images", {})
+    vid_mf = mf.get("videos", {})
+    a_lines.append("## 5. Media Provenance & AI-Generation Forensics (Binary Images & Video)")
+    a_lines.append("")
+    a_lines.append(
+        f"- **Images Sampled:** `{img_mf.get('sampled_count', 0)}` (of `{img_mf.get('discovered_total', 0)}` discovered) · "
+        f"**Confirmed AI Binary Metadata:** `{img_mf.get('confirmed_ai_count', 0)}` · "
+        f"**Indirect AI Signals:** `{img_mf.get('indirect_ai_signal_count', 0)}` · "
+        f"**Neutral `NO_META` (CDN-stripped):** `{img_mf.get('no_meta_neutral_count', 0)}` · "
+        f"**EXIF GPS Leaks:** `{img_mf.get('gps_leak_count', 0)}` · "
+        f"**Primitive LLM `<svg>`:** `{img_mf.get('primitive_llm_svg_count', 0)}`"
+    )
+    a_lines.append(
+        f"- **Videos Sampled (256 KB HTTP Range):** `{vid_mf.get('sampled_count', 0)}` · "
+        f"**Confirmed AI Video Containers:** `{vid_mf.get('confirmed_ai_count', 0)}` · "
+        f"**Synthetic Avatar Embeds:** `{len(vid_mf.get('synthetic_avatar_embeds', []))}` · "
+        f"**Indirect Synthetic Signals:** `{vid_mf.get('indirect_ai_signal_count', 0)}`"
+    )
+    a_lines.append("")
+    media_items = [( "Image", x) for x in img_mf.get("items", [])[:10]] + [("Video", x) for x in vid_mf.get("items", [])[:4]]
+    if media_items:
+        a_lines.append("| Kind | Asset | Format & Dimensions / Duration | Provenance State | C2PA | Confirmed AI / Indirect Signals |")
+        a_lines.append("| :---: | :--- | :---: | :---: | :---: | :--- |")
+        for kind, it in media_items:
+            u_short = str(it.get("url", "")).replace(tgt["origin"], "")[:68] or "/"
+            if kind == "Image":
+                spec = f"`{it.get('format', '?')}` `{it.get('width', 0)}x{it.get('height', 0)}`"
+            else:
+                dur_s = f" `{it['duration_s']}s`" if it.get("duration_s") is not None else ""
+                aud_s = f" audio=`{it['has_audio_track']}`" if it.get("has_audio_track") is not None else ""
+                spec = f"`{it.get('format', '?')}`{dur_s}{aud_s}"
+            c2pa_lbl = "AI" if it.get("c2pa_ai_digital_source") else ("Yes" if it.get("has_c2pa") else "No")
+            notes = list(it.get("confirmed_ai_markers", [])) + list(it.get("indirect_signals", []))
+            if it.get("has_gps_leak"):
+                notes.append("EXIF_GPS_LEAK")
+            if it.get("broken_exif_ascii"):
+                notes.append("BROKEN_EXIF_ASCII")
+            a_lines.append(f"| `{kind}` | `{u_short}` | {spec} | `{it.get('provenance_state', '?')}` | `{c2pa_lbl}` | {', '.join(notes) if notes else 'Clean'} |")
+        a_lines.append("")
+
     if competitors:
         a_lines.extend([
-            "## 5. Competitor Readiness Benchmark (Like-for-Like Depth, Passive Safety Scan on Competitors)",
+            "## 6. Competitor Readiness Benchmark (Like-for-Like Depth, Passive Safety Scan on Competitors)",
             "",
             "| Domain | Pages Sampled | Peec Level | Overall | Access | Readability | Actionability | Citability | Safety |",
             "| :--- | :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: |",
@@ -178,7 +219,7 @@ def build_markdown_reports(
             a_lines.append("")
 
     a_lines.extend([
-        "## 6. Complete 100-Check Diagnostic Ledger",
+        "## 7. Complete 102-Check Diagnostic Ledger",
         "",
         "| ID | Priority | Check | Verdict | Measured Evidence | Why It Matters |",
         "| :--- | :---: | :--- | :---: | :--- | :--- |",
@@ -212,7 +253,7 @@ def build_markdown_reports(
     ]
 
     if not actionable:
-        f_lines.append("All 100 deterministic Agent Readiness checks passed with 0 actionable defects.")
+        f_lines.append("All 102 deterministic Agent Readiness checks passed with 0 actionable defects.")
     else:
         for idx, c in enumerate(actionable, 1):
             cms_tip = cms_map.get(c["id"], "")

@@ -249,6 +249,112 @@ def fetch_url(
     return FetchResult(url=url, final_url=current, status=None, redirects=redirects, error="Too many redirects")
 
 
+def fetch_binary_range(
+    url: str,
+    *,
+    start_byte: int = 0,
+    max_bytes: int = 262_144,
+    from_end: bool = False,
+    timeout: float = 8.0,
+    allow_private: bool = False,
+) -> dict:
+    """SSRF-safe bounded binary HTTP Range fetcher for in-memory image/video header forensics (never downloads full large media)."""
+    current = url
+    redirects: list[tuple[int, str]] = []
+    ctx = ssl.create_default_context()
+    opener = urllib.request.build_opener(_NoAutoRedirect, urllib.request.HTTPSHandler(context=ctx))
+
+    if from_end:
+        range_hdr = f"bytes=-{max_bytes}"
+    else:
+        end_byte = start_byte + max_bytes - 1
+        range_hdr = f"bytes={start_byte}-{end_byte}"
+
+    for _ in range(5):
+        try:
+            validate_public_url(current, allow_private=allow_private)
+        except SSRFBlockedError as exc:
+            return {"url": url, "final_url": current, "status": None, "headers": {}, "data": b"", "total_bytes": None, "error": str(exc)}
+
+        headers = {
+            "User-Agent": BROWSER_UA,
+            "Accept": "*/*",
+            "Accept-Encoding": "identity",
+            "Range": range_hdr,
+            "Connection": "close",
+        }
+        req = urllib.request.Request(current, headers=headers, method="GET")
+        resp = None
+        code: int | None = None
+        msg_headers = None
+        raw = b""
+        try:
+            resp = opener.open(req, timeout=timeout)
+            code = resp.getcode()
+            msg_headers = resp.headers
+            raw = resp.read(max_bytes + 1)[:max_bytes]
+        except urllib.error.HTTPError as he:
+            code = he.code
+            msg_headers = he.headers
+            try:
+                if he.fp:
+                    raw = he.fp.read(min(max_bytes, 32768))
+            except Exception:
+                raw = b""
+        except Exception as exc:
+            return {"url": url, "final_url": current, "status": None, "headers": {}, "data": b"", "total_bytes": None, "error": f"{type(exc).__name__}: {exc}"}
+        finally:
+            if resp is not None:
+                try:
+                    resp.close()
+                except Exception:
+                    pass
+
+        hdr_dict: dict[str, str] = {}
+        if msg_headers is not None:
+            for k, v in msg_headers.items():
+                kl = k.lower()
+                hdr_dict[kl] = v if kl not in hdr_dict else f"{hdr_dict[kl]}, {v}"
+
+        if code in (301, 302, 303, 307, 308) and "location" in hdr_dict:
+            loc = hdr_dict["location"].split(",")[0].strip()
+            current = urllib.parse.urljoin(current, loc)
+            redirects.append((code, current))
+            continue
+
+        enc = hdr_dict.get("content-encoding", "").lower()
+        if "gzip" in enc and raw:
+            try:
+                raw = gzip.decompress(raw)[:max_bytes]
+            except Exception:
+                pass
+        elif "deflate" in enc and raw:
+            try:
+                raw = zlib.decompress(raw)[:max_bytes]
+            except Exception:
+                pass
+
+        total_bytes: int | None = None
+        cr = hdr_dict.get("content-range", "")
+        m_cr = re.search(r"/(\d+)\s*$", cr)
+        if m_cr:
+            total_bytes = int(m_cr.group(1))
+        elif code == 200 and hdr_dict.get("content-length", "").isdigit():
+            total_bytes = int(hdr_dict["content-length"])
+
+        return {
+            "url": url,
+            "final_url": current,
+            "status": code,
+            "headers": hdr_dict,
+            "data": raw,
+            "total_bytes": total_bytes,
+            "error": None,
+        }
+
+    return {"url": url, "final_url": current, "status": None, "headers": {}, "data": b"", "total_bytes": None, "error": "Too many redirects"}
+
+
 def check_tls_certificate(hostname: str, timeout: float = 6.0) -> dict:
     """Inspect TLS certificate validity and days remaining."""
     ctx = ssl.create_default_context()

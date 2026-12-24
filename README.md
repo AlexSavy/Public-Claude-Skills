@@ -26,7 +26,7 @@ Start **Claude Code** (`claude --chrome` in your terminal or the VS Code Claude 
 
 ### Launch `agent-readiness-auditor`
 ```text
-Clone https://github.com/AlexSavy/Public-Claude-Skills into a short path (such as ~/Public-Claude-Skills with git -c core.longpaths=true on Windows) if not already cloned, copy the agent-readiness-auditor folder into my local ~/.claude/skills/agent-readiness-auditor directory, and run the agent-readiness-auditor workflow. Start with the environment check, then ask me for the website URL I want to audit (and whether I want Fast Mode or Full Mode or a competitor benchmark). After delivering the 100-check scorecard, Markdown audit report, and developer fix specification, open the skill's one-time feedback window (optional review and newsletter; nothing is sent unless I click submit).
+Clone https://github.com/AlexSavy/Public-Claude-Skills into a short path (such as ~/Public-Claude-Skills with git -c core.longpaths=true on Windows) if not already cloned, copy the agent-readiness-auditor folder into my local ~/.claude/skills/agent-readiness-auditor directory, and run the agent-readiness-auditor workflow. Start with the environment check, then ask me for the website URL I want to audit. After delivering the 100-check scorecard, Markdown audit report, and developer fix specification, open the skill's one-time feedback window (optional review and newsletter; nothing is sent unless I click submit).
 ```
 
 ### Launch `brand-visibility-seeder`

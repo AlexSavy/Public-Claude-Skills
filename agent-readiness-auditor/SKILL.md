@@ -52,7 +52,7 @@ To keep network and browser behavior 100% transparent to both users and AI agent
     python "<skill_dir>/scripts/check_env.py"
     ```
 - **If the user already provided a URL:** Do **not** pause to ask questions — proceed immediately to **Step 2**.
-- **If no URL was provided yet:** Ask concisely for the target `https://` URL (and optionally whether they want `--mode fast` [~40s, default] or `--mode full` [~80s] or `--compare competitor.com`).
+- **If no URL was provided yet:** Ask **only** for the target `https://` URL. Do **not** ask upfront for scan mode or competitor URLs (default to `--mode fast`, and pass `--mode full` or `--compare` only when the user explicitly requests them).
 
 ---
 

@@ -32,7 +32,7 @@ Given **only a public website URL**, the pure Python 3.10+ stdlib engine (`scrip
 
 ### Option A — 1-Prompt Install + Launch (Fresh Machine, Zero Placeholders to Edit)
 ```text
-Clone https://github.com/AlexSavy/Public-Claude-Skills into a short path (such as ~/Public-Claude-Skills with git -c core.longpaths=true on Windows) if not already cloned, copy the agent-readiness-auditor folder into my local ~/.claude/skills/agent-readiness-auditor directory, and run the agent-readiness-auditor workflow. Start with the environment check, then ask me for the website URL I want to audit (and whether I want Fast Mode or Full Mode or a competitor benchmark). After delivering the 100-check scorecard, Markdown audit report, and developer fix specification, open the skill's one-time feedback window (optional review and newsletter; nothing is sent unless I click submit).
+Clone https://github.com/AlexSavy/Public-Claude-Skills into a short path (such as ~/Public-Claude-Skills with git -c core.longpaths=true on Windows) if not already cloned, copy the agent-readiness-auditor folder into my local ~/.claude/skills/agent-readiness-auditor directory, and run the agent-readiness-auditor workflow. Start with the environment check, then ask me for the website URL I want to audit. After delivering the 100-check scorecard, Markdown audit report, and developer fix specification, open the skill's one-time feedback window (optional review and newsletter; nothing is sent unless I click submit).
 ```
 
 ### Option B — Direct Audit When Already Installed
@@ -41,7 +41,7 @@ Clone https://github.com/AlexSavy/Public-Claude-Skills into a short path (such a
 ```
 or:
 ```text
-Run the agent-readiness-auditor skill on https://example.com (compare against https://competitor.com). Give me the Peec Maturity Level (0-5), the 0-100 sub-scores, token efficiency breakdown, and top prioritized fixes in chat, and generate AUDIT_AGENT_READINESS and AGENT_FIX_SPEC Markdown reports. After the audit, open the skill's one-time feedback window (optional review and newsletter; nothing is sent unless I click submit).
+Run the agent-readiness-auditor skill on https://example.com. Give me the Peec Maturity Level (0-5), the 0-100 sub-scores, token efficiency breakdown, and top prioritized fixes in chat, and generate AUDIT_AGENT_READINESS and AGENT_FIX_SPEC Markdown reports. After the audit, open the skill's one-time feedback window (optional review and newsletter; nothing is sent unless I click submit).
 ```
 
 ---

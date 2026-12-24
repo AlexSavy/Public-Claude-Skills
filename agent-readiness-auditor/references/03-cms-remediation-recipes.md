@@ -4,36 +4,21 @@ Reference fixes mapped directly to `v3.0` deterministic check IDs (`R01..G03`).
 
 ---
 
-## 1. RFC 9309 `robots.txt` (`R01–R05`, `R16`) — Preserving `/go/` & `/api/` Disallows Across Named AI Groups
+## 1. RFC 9309 `robots.txt` (`R01–R05`, `R16`) — Preserving Protected `Disallow` Rules Across Named AI Groups
 
-> Per RFC 9309 Section 2.2.1, any crawler matching a named `User-agent:` group **completely ignores** `User-agent: *`. Always repeat private/affiliate `Disallow` rules inside every named AI bot block.
+> Per RFC 9309 Section 2.2.1, any crawler matching a named `User-agent:` group **completely ignores** `User-agent: *`. Either omit redundant named `Allow: /` groups (so search & user-query bots inherit `User-agent: *` automatically) or repeat protected `Disallow` rules (`/admin/`, `/account/`, `/checkout/`, `/api/`) inside every named group.
 
 ```text
 User-agent: *
 Content-Signal: search=yes, ai-input=yes, ai-train=no
 Allow: /
-Disallow: /go/
-Disallow: /api/
 Disallow: /admin/
-
-# Class A & B: Search & User-Query AI Agents (repeat protected Disallows!)
-User-agent: Googlebot
-User-agent: Bingbot
-User-agent: Bravebot
-User-agent: Applebot
-User-agent: OAI-SearchBot
-User-agent: ChatGPT-User
-User-agent: Claude-SearchBot
-User-agent: Claude-User
-User-agent: PerplexityBot
-User-agent: Perplexity-User
-User-agent: Google-Agent
-Allow: /
-Disallow: /go/
-Disallow: /api/
-Disallow: /admin/
+Disallow: /account/
+Disallow: /api/internal/
 
 # Class C & D (Optional): Opt out of model training & commercial scrapers (0 citation penalty)
+# Search & User-Query bots (OAI-SearchBot, ChatGPT-User, Claude-SearchBot, PerplexityBot, Googlebot, Bingbot)
+# automatically inherit User-agent: * above without losing protected Disallow rules!
 User-agent: GPTBot
 User-agent: ClaudeBot
 User-agent: Google-Extended
@@ -95,9 +80,9 @@ RewriteCond %{REQUEST_URI} ^/\.well-known/ [NC]
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteRule ^ - [R=404,L]
 
-# 3. Noindex header on outbound /go/ redirects (G01)
+# 3. Noindex header on tracked outbound redirect routes if used (G01)
 <IfModule mod_headers.c>
-  <LocationMatch "^/go/">
+  <LocationMatch "^/(out|redirect)/">
     Header set X-Robots-Tag "noindex, nofollow"
   </LocationMatch>
 </IfModule>
@@ -112,9 +97,9 @@ RewriteRule ^ - [R=404,L]
 - **Token Diet (`D05` — `content_share >= 10–15%`, `starts_at_token <= 8,000`):** Externalize large inline `<style>` sheets and inline SVG sprite dumps into cached `.css` / `.svg` assets so `<main>` begins within the first `8,000` HTML tokens.
 - **Accessibility Tree & WebMCP (`A02`, `P09`):**
   ```html
-  <!-- A02: Unique accessible CTA labels across comparison cards -->
-  <a href="/go/provider-alpha/" rel="nofollow sponsored" aria-label="Visit Provider Alpha official site">
-    Visit Provider Alpha
+  <!-- A02: Unique accessible CTA labels across comparison or pricing cards -->
+  <a href="/pricing/enterprise/" aria-label="Compare Enterprise plan details">
+    View Details
   </a>
 
   <!-- P09: Declarative WebMCP tool form -->

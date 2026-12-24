@@ -460,7 +460,13 @@ def probe_markdown_negotiation(url: str, allow_private: bool = False) -> dict:
     }
 
 
-def fetch_and_analyze_sitemap(origin: str, declared_sitemaps: list[str], max_sample: int = 6, allow_private: bool = False) -> dict:
+def fetch_and_analyze_sitemap(
+    origin: str,
+    declared_sitemaps: list[str],
+    max_sample: int = 6,
+    allow_private: bool = False,
+    wildcard_disallows: list[str] | None = None,
+) -> dict:
     """Validate XML sitemap / sitemap_index, check <lastmod> distribution, and sample representative URLs."""
     candidates = list(declared_sitemaps) if declared_sitemaps else [
         origin.rstrip("/") + "/sitemap.xml",
@@ -542,16 +548,29 @@ def fetch_and_analyze_sitemap(origin: str, declared_sitemaps: list[str], max_sam
             "problems": [f"XML parse failure: {exc}"],
         }
 
-    # Check URL hygiene inside sitemap
+    # Check URL hygiene inside sitemap (plain http, foreign hosts, or URLs blocked by robots.txt Disallow rules)
     origin_host = urllib.parse.urlparse(origin).netloc.lower().lstrip("www.")
     http_urls = [u for u in urls if u.startswith("http://")]
-    go_urls = [u for u in urls if "/go/" in u or "/out/" in u]
     foreign_urls = [u for u in urls if urllib.parse.urlparse(u).netloc.lower().lstrip("www.") != origin_host]
+
+    disallowed_urls: list[str] = []
+    if wildcard_disallows:
+        compiled_dis = []
+        for pat in wildcard_disallows:
+            if pat and pat != "/":
+                anchored = pat.endswith("$")
+                core = pat[:-1] if anchored else pat
+                rx = "^" + ".*".join(re.escape(seg) for seg in core.split("*")) + ("$" if anchored else "")
+                compiled_dis.append(re.compile(rx))
+        for u in urls:
+            upath = urllib.parse.urlparse(u).path or "/"
+            if any(rx.search(upath) for rx in compiled_dis):
+                disallowed_urls.append(u)
 
     if http_urls:
         problems.append(f"{len(http_urls)} plain http:// URL(s) inside sitemap")
-    if go_urls:
-        problems.append(f"{len(go_urls)} affiliate redirect (/go/ or /out/) URL(s) leaked into sitemap")
+    if disallowed_urls:
+        problems.append(f"{len(disallowed_urls)} robots.txt-disallowed URL(s) leaked into sitemap")
     if foreign_urls:
         problems.append(f"{len(foreign_urls)} foreign-host URL(s) inside sitemap (e.g. {foreign_urls[0][:80]})")
 
@@ -582,7 +601,7 @@ def fetch_and_analyze_sitemap(origin: str, declared_sitemaps: list[str], max_sam
         "uniform_lastmod_trap": uniform_lastmod,
         "future_lastmod_dates": future_dates,
         "http_url_count": len(http_urls),
-        "go_leak_count": len(go_urls),
+        "disallowed_url_count": len(disallowed_urls),
         "foreign_host_count": len(foreign_urls),
         "sampled_urls": sampled,
         "problems": problems,

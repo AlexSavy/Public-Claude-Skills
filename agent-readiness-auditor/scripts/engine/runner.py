@@ -142,7 +142,13 @@ def run_agent_readiness_scan(
     r_idx = fetch_url(f"{origin}/index.html", max_redirects=0, allow_private=allow_private)
 
     # 4. Sitemap discovery & representative URL sampling
-    sm_info = fetch_and_analyze_sitemap(origin, robots_parsed.get("sitemaps", []), max_sample=n_pages, allow_private=allow_private)
+    sm_info = fetch_and_analyze_sitemap(
+        origin,
+        robots_parsed.get("sitemaps", []),
+        max_sample=n_pages,
+        allow_private=allow_private,
+        wildcard_disallows=robots_parsed.get("wildcard_disallows", []),
+    )
     sampled_urls = list(sm_info.get("sampled_urls") or [effective_url])
     if effective_url not in sampled_urls:
         sampled_urls.insert(0, effective_url)
@@ -174,20 +180,22 @@ def run_agent_readiness_scan(
         pages_analyzed.append(p_report)
         raw_pages_for_safety_and_cdp.append((pres.final_url or purl, pres.body))
         if first_go_href is None:
-            m_go = re.search(r'\bhref\s*=\s*(?:"([^"]*/go/[^"]+)"|\'([^\']*/go/[^\']+)\'|([^\s>"\']*/go/[^\s>"\']+))', pres.body, re.I)
+            m_go = re.search(r'\bhref\s*=\s*(?:"([^"]*/(?:out|redirect|track|refer|go)/[^"]+)"|\'([^\']*/(?:out|redirect|track|refer|go)/[^\']+)\'|([^\s>"\']*/(?:out|redirect|track|refer|go)/[^\s>"\']+))', pres.body, re.I)
             if m_go:
                 first_go_href = urllib.parse.urljoin(pres.final_url or origin, (m_go.group(1) or m_go.group(2) or m_go.group(3)))
 
-    # Optional /go/ redirect hygiene probe when affiliate links exist (G01)
+    # Optional tracked outbound redirect hygiene probe when redirector routes exist (G01)
     go_probe: dict[str, Any] = {"tested": False}
     if first_go_href:
-        r_go_list = fetch_url(f"{origin}/go/", max_redirects=0, allow_private=allow_private)
+        redir_prefix = "/" + urllib.parse.urlparse(first_go_href).path.strip("/").split("/")[0] + "/"
+        r_go_list = fetch_url(f"{origin}{redir_prefix}", max_redirects=0, allow_private=allow_private)
         r_go_one = fetch_url(first_go_href, max_redirects=0, allow_private=allow_private)
         loc = r_go_one.headers.get("location", "")
         loops_home = loc.rstrip("/") in ("", origin.rstrip("/"))
         go_probe = {
             "tested": True,
-            "sample_go_url": first_go_href,
+            "prefix": redir_prefix,
+            "sample_redirect_url": first_go_href,
             "status": r_go_one.status,
             "location": loc,
             "x_robots_tag": r_go_one.headers.get("x-robots-tag", ""),
@@ -195,12 +203,20 @@ def run_agent_readiness_scan(
             "listing_200_exposed": r_go_list.status == 200 and r_go_list.is_html and len(r_go_list.body) > 400,
         }
 
-    # Verify whether paths leaked by named robots.txt groups (/go/ or /api/) actually exist on origin (R05 calibration)
-    leaked_paths_exist = bool(first_go_href)
-    if robots_parsed.get("named_group_leaks") and not leaked_paths_exist:
-        r_go_chk = fetch_url(f"{origin}/go/", max_redirects=0, timeout=3.5, allow_private=allow_private)
-        r_api_chk = fetch_url(f"{origin}/api/", max_redirects=0, timeout=3.5, allow_private=allow_private)
-        leaked_paths_exist = any(st not in (None, 404, 410) for st in (r_go_chk.status, r_api_chk.status))
+    # Verify whether paths leaked by named robots.txt groups actually exist on origin (R05 universal calibration)
+    leaked_paths_exist = False
+    leaked_pats = robots_parsed.get("leaked_wildcard_patterns", [])
+    if leaked_pats:
+        for lpat in leaked_pats[:4]:
+            if "*" in lpat or "?" in lpat:
+                continue
+            probe_p = lpat.rstrip("$")
+            if not probe_p.startswith("/"):
+                probe_p = "/" + probe_p
+            rp = fetch_url(f"{origin}{probe_p}", max_redirects=0, timeout=3.5, allow_private=allow_private)
+            if rp.status not in (None, 404, 410):
+                leaked_paths_exist = True
+                break
 
     cms = detect_cms_stack(init_res.headers, init_res.body)
     resolved_type = infer_site_type(site_type, pages_analyzed, protocols)

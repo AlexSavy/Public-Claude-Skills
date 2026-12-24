@@ -126,12 +126,11 @@ def score_full_audit(raw_evidence: dict[str, Any], site_type: str) -> dict[str, 
               "Blocking GPTBot/ClaudeBot/Google-Extended opts out of model training without hurting live search citations.", "", 0, "Vercel S5")
 
     leaks = rob.get("named_group_leaks", [])
+    leaked_pats = rob.get("leaked_wildcard_patterns", [])
     llms_blocked = [tok for tok, b in bots_map.items() if b["class"] in ("search", "user_query") and not b["allowed_llms_txt"]]
     leaked_bots_unique = list(dict.fromkeys(x.split(" (")[0] for x in leaks))
-    leaked_paths_active = has_go_links or bool(raw_evidence.get("leaked_paths_exist_on_origin"))
+    leaked_paths_active = bool(raw_evidence.get("leaked_paths_exist_on_origin"))
     if llms_blocked:
-        r05_prio, r05_st = "P0", "FAIL"
-    elif leaks and has_go_links:
         r05_prio, r05_st = "P0", "FAIL"
     elif leaks and leaked_paths_active:
         r05_prio, r05_st = "P1", "WARN"
@@ -140,14 +139,14 @@ def score_full_audit(raw_evidence: dict[str, Any], site_type: str) -> dict[str, 
     else:
         r05_prio, r05_st = "P1", "PASS"
     r05_ev = (
-        f"Affected named groups ({len(leaked_bots_unique)}): {leaked_bots_unique}; active_on_origin={leaked_paths_active}; /llms.txt_blocked={llms_blocked}"
+        f"Affected named groups ({len(leaked_bots_unique)}): {leaked_bots_unique}; dropped_wildcard_disallows={leaked_pats}; active_on_origin={leaked_paths_active}; /llms.txt_blocked={llms_blocked}"
         if (leaks or llms_blocked)
         else "0 named-group Disallow inheritance leaks; /llms.txt accessible"
     )
-    add_check("R05", "1. Reachable", "access", r05_prio, False, 1, "Named User-agent groups preserve /go/ & /api/ Disallow rules",
+    add_check("R05", "1. Reachable", "access", r05_prio, False, 1, "Named User-agent groups preserve wildcard Disallow rules (RFC 9309)",
               r05_st, r05_ev,
-              "Per RFC 9309, a crawler matching a named User-agent group completely ignores User-agent: *.",
-              "Delete redundant named 'Allow: /' groups (User-agent: * already allows '/') or repeat Disallow: /go/ and /api/ in every named group.", 2 if r05_prio != "P0" else 3, "Vercel S6")
+              "Per RFC 9309, a crawler matching a named User-agent group completely ignores User-agent: * Disallow rules.",
+              "Delete redundant named 'Allow: /' groups (User-agent: * already allows '/') or repeat wildcard Disallow rules inside every named group.", 2 if r05_prio != "P0" else 3, "Vercel S6")
 
     waf_blocked = bot_probes["blocked_search_or_user_bots"]
     add_check("R06", "1. Reachable", "access", "P0", False, 1, "Live WAF/CDN HTTP 200 reachability across AI bot User-Agents",
@@ -277,12 +276,12 @@ def score_full_audit(raw_evidence: dict[str, Any], site_type: str) -> dict[str, 
               "AI crawlers and readiness scanners rely on Sitemap: in robots.txt to discover your canonical URL inventory.",
               "Declare 'Sitemap: https://<domain>/sitemap.xml' in robots.txt and serve valid XML.", 3, "Peec: domain.sitemap")
 
-    sm_bad = sm.get("http_url_count", 0) + sm.get("go_leak_count", 0) + sm.get("foreign_host_count", 0)
+    sm_bad = sm.get("http_url_count", 0) + sm.get("disallowed_url_count", 0) + sm.get("foreign_host_count", 0)
     f04_st = "FAIL" if not sm["found"] else ("WARN" if sm_bad > 0 else "PASS")
-    add_check("F04", "2. Findable", "access", "P1", False, 2, "Sitemap URL hygiene (100% own-host https://, zero /go/ leaks)", f04_st,
-              f"http_urls={sm.get('http_url_count', 0)}, go_leaks={sm.get('go_leak_count', 0)}, foreign_hosts={sm.get('foreign_host_count', 0)}",
-              "Plain http:// URLs, foreign staging domains, or /go/ affiliate paths in sitemap.xml waste crawl budget.",
-              "Include only canonical HTTP 200 https:// URLs belonging to the production host.", 2, "AgentReadiness v3")
+    add_check("F04", "2. Findable", "access", "P1", False, 2, "Sitemap URL hygiene (100% own-host https://, 0 robots-disallowed URLs)", f04_st,
+              f"http_urls={sm.get('http_url_count', 0)}, robots_disallowed={sm.get('disallowed_url_count', 0)}, foreign_hosts={sm.get('foreign_host_count', 0)}",
+              "Plain http:// URLs, foreign staging domains, or robots.txt-disallowed paths in sitemap.xml send conflicting signals.",
+              "Include only canonical HTTP 200 https:// URLs that are allowed by robots.txt.", 2, "AgentReadiness v3")
 
     f05_bad = sm.get("uniform_lastmod_trap", False) or bool(sm.get("future_lastmod_dates"))
     f05_st = "NA" if not sm["found"] else ("WARN" if (f05_bad or sm.get("lastmod_count", 0) == 0) else "PASS")
@@ -953,15 +952,17 @@ def score_full_audit(raw_evidence: dict[str, Any], site_type: str) -> dict[str, 
     if has_go_links:
         go_unm = sum(pg["links_and_forms"]["go_links_missing_sponsored"] for pg in pages)
         go_p = raw_evidence["go_redirect_probe"]
-        g01_bad = bool(leaks) or go_p.get("loops_to_home") or go_p.get("listing_200_exposed")
+        r_pref = go_p.get("prefix", "/out/")
+        pref_leaked = any(r_pref.rstrip("/") in pat for pat in leaked_pats)
+        g01_bad = pref_leaked or go_p.get("loops_to_home") or go_p.get("listing_200_exposed")
         g01_st = "FAIL" if g01_bad else ("WARN" if (go_unm > 0 or "noindex" not in go_p.get("x_robots_tag", "").lower()) else "PASS")
-        add_check("G01", "8. Technical Overlays", "citability", "P0", False, None, "Outbound /go/ affiliate routing hygiene (Disallow, 302, noindex, sponsored, 0 loop)", g01_st,
-                  f"robots_leaks={len(leaks)}, missing_sponsored={go_unm}, go_index_200={go_p.get('listing_200_exposed')}, loops_to_home={go_p.get('loops_to_home')}, x_robots='{go_p.get('x_robots_tag', '')}'",
-                  "Exposed /go/ listings waste crawl budget, while /go/slug -> '/' fallback loops break user & agent CTAs.",
-                  "Repeat Disallow: /go/ in all bot groups, return 302 + X-Robots-Tag: noindex, block /go/ listing, and add rel='nofollow sponsored'.", 2, "AgentReadiness v3")
+        add_check("G01", "8. Technical Overlays", "citability", "P1", False, None, "Tracked outbound redirect hygiene (noindex, 302, rel='sponsored', 0 loop)", g01_st,
+                  f"prefix='{r_pref}', robots_leak={pref_leaked}, missing_sponsored={go_unm}, index_200_exposed={go_p.get('listing_200_exposed')}, loops_to_home={go_p.get('loops_to_home')}",
+                  "Tracked redirect routes (/out/, /redirect/, /refer/, /go/) should not be indexed or loop back to '/'.",
+                  f"Disallow {r_pref} across all bot groups, return 302 + X-Robots-Tag: noindex, and add rel='nofollow sponsored'.", 2, "AgentReadiness v3")
     else:
-        add_check("G01", "8. Technical Overlays", "citability", "P0", False, None, "Outbound /go/ affiliate routing hygiene",
-                  "NA", "N/A (no /go/ or /out/ affiliate links detected)", "Evaluated when /go/ or /out/ links exist.", "", 0, "AgentReadiness v3")
+        add_check("G01", "8. Technical Overlays", "citability", "P1", False, None, "Tracked outbound redirect hygiene (noindex, 302, rel='sponsored', 0 loop)",
+                  "NA", "N/A (no tracked outbound redirect links detected)", "Evaluated only when internal redirector routes (/out/, /redirect/, /refer/, /go/) exist.", "", 0, "AgentReadiness v3")
 
     if wp_probe.get("applicable"):
         wp_leak_u = wp_probe["wp_users_enumerable"]

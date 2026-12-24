@@ -31,7 +31,7 @@ CMS_HINTS: dict[str, dict[str, str]] = {
     "Hugo": {
         "M01": "Build the Schema `@graph` in one Hugo `dict`/`slice` and serialize once (`{{ $graph | jsonify | safeJS }}`) — never run `jsonify` twice.",
         "F13": "Add a custom `LLMS` output format in `hugo.toml` (`mediaType = 'text/plain'`, `baseName = 'llms'`) generated from `site.Data` so links never drift.",
-        "G01": "Add `content/go/_index.md` with `_build: { render: 'never', list: 'never' }` and repeat `Disallow: /go/` in every named AI bot block in `static/robots.txt`.",
+        "G01": "Ensure internal redirect routes return HTTP 302 with `X-Robots-Tag: noindex`, omit index listings, and repeat `Disallow` rules across named bot groups.",
     },
 }
 
@@ -82,7 +82,7 @@ def build_markdown_reports(
         f"| **Access & Discovery** (`R01–R18`, `F01–F17`) | **`{sc['access_and_discovery']}/100`** | 35% | `robots.txt` RFC 9309, 58 AI bots, WAF jitter stability, XML sitemap, honest 404s, `llms.txt`, `Link:` |",
         f"| **Readability & Token Efficiency** (`D01–D11`, `M01–M15`) | **`{sc['readability_and_tokens']}/100`** | 30% | SSR vs JS parity, 5-bucket Token Cost, `Vary: Accept` Markdown, 5-layer JSON-LD & live `sameAs` |",
         f"| **Actionability & Browser A11y Tree** (`A01–A08`, `P01–P12`, `T01–T04`) | **`{sc['actionability_and_a11y']}/100`** | 20% | Chrome CDP Accessibility Tree, duplicate CTAs, CLS, forms, `NaN` safety, WebMCP/MCP/OAuth/UCP |",
-        f"| **Citability & Authenticity** (`C01–C07`, `G01–G03`) | **`{sc['citability_and_aeo']}/100`** | 15% | Ski-Ramp early `<table>`, intro entity density, Fan-Out H2s, Full-Page Zipf, Anti-AI, `/go/` & WP REST |",
+        f"| **Citability & Authenticity** (`C01–C07`, `G01–G03`) | **`{sc['citability_and_aeo']}/100`** | 15% | Ski-Ramp early `<table>`, intro entity density, Fan-Out H2s, Full-Page Zipf, Anti-AI, outbound & REST hygiene |",
         f"| **Safety Hard Penalty Gate** (`S01–S05`) | **`{sc['safety_gate']}`** | Penalty (`-{sc['safety_penalty_applied']}`) | 8-surface Prompt Injection, `U+E0000` Unicode Tag smuggling, secret/path leaks, anti-phishing |",
         "",
         f"**Counts:** `{cnt['p0_fail']}` P0 Critical · `{cnt['p1_fail']}` P1 High · `{cnt['warnings']}` Warnings · `{cnt['passed']}` Passed · `{cnt['info_or_na']}` Optional/N/A",

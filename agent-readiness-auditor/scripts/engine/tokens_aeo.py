@@ -527,7 +527,7 @@ def analyze_page(res: FetchResult, origin: str, check_external_links: bool = Fal
             if full_h not in dataset_urls:
                 dataset_urls.append(full_h)
 
-        if "/go/" in ph.path or "/out/" in ph.path:
+        if any(seg in ph.path.lower() for seg in ("/out/", "/redirect/", "/track/", "/refer/", "/go/")):
             go_links_total += 1
             if "sponsored" not in rel and "nofollow" not in rel:
                 go_links_missing_sponsored += 1

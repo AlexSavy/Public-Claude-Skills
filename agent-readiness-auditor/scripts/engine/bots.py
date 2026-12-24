@@ -1,7 +1,7 @@
 """
-55+ AI Bot Registry (4 classes) & Full RFC 9309 robots.txt Parser + Deep Linter.
+58 AI Bot Registry (4 classes) & Full RFC 9309 robots.txt Parser + Deep Linter.
 Fixes Python stdlib urllib.robotparser bugs (e.g. leading '*' wildcard) and detects
-named-group inheritance traps (where Disallow: /go/ or /api/ in '*' is lost in named AI bot groups),
+named-group inheritance traps (where any Disallow rule in 'User-agent: *' is silently lost in named AI bot groups),
 directives placed before any User-agent, Content-Signal / Content-Usage syntax, and non-ASCII homoglyphs.
 """
 
@@ -307,27 +307,46 @@ def parse_and_lint_robots(raw_text: str, site_origin: str) -> dict:
                     "detail": f"Group {g.agents} has both Allow and Disallow for '{pat}' (RFC 9309 resolves tie to Allow).",
                 })
 
-    # Evaluate rules for every known AI bot on '/', '/llms.txt', and protected paths ('/go/test', '/api/test')
+    # Evaluate rules for every known AI bot on '/', '/llms.txt', and ALL Disallow patterns declared in 'User-agent: *'
     wildcard_rules = _collect_rules_for_token("*", groups, fallback_wildcard=False)[0]
-    wildcard_blocks_go = not evaluate_rules(wildcard_rules, "/go/test-offer")[0]
-    wildcard_blocks_api = not evaluate_rules(wildcard_rules, "/api/internal")[0]
+    wildcard_disallows: list[str] = []
+    for wr in wildcard_rules:
+        if not wr.allow and wr.pattern and wr.pattern != "/":
+            if wr.pattern not in wildcard_disallows:
+                wildcard_disallows.append(wr.pattern)
+
+    def _sample_path_for_disallow(pat: str) -> str:
+        core = pat.rstrip("$").replace("*", "sample")
+        if not core.startswith("/"):
+            core = "/" + core
+        if core.endswith("/"):
+            return core + "probe-check"
+        return core
+
+    wildcard_probe_targets: list[tuple[str, str]] = []
+    for pat in wildcard_disallows[:15]:
+        sp = _sample_path_for_disallow(pat)
+        if not evaluate_rules(wildcard_rules, sp)[0]:
+            wildcard_probe_targets.append((pat, sp))
 
     bots_verdict: dict[str, dict] = {}
     named_group_leaks: list[str] = []
+    leaked_wildcard_patterns: list[str] = []
 
     for bot in AI_BOTS:
         tok = bot["token"]
         rules, matched_group_label, is_named = _collect_rules_for_token(tok, groups, fallback_wildcard=True)
         allowed_root, deciding_rule = evaluate_rules(rules, "/")
         allowed_llms, _ = evaluate_rules(rules, "/llms.txt")
-        allowed_go, _ = evaluate_rules(rules, "/go/test-offer")
-        allowed_api, _ = evaluate_rules(rules, "/api/internal")
 
+        bot_leaked_pats: list[str] = []
         if is_named:
-            if wildcard_blocks_go and allowed_go:
-                named_group_leaks.append(f"{tok} (missing Disallow: /go/)")
-            if wildcard_blocks_api and allowed_api:
-                named_group_leaks.append(f"{tok} (missing Disallow: /api/)")
+            for pat, sample_p in wildcard_probe_targets:
+                if evaluate_rules(rules, sample_p)[0]:
+                    bot_leaked_pats.append(pat)
+                    named_group_leaks.append(f"{tok} (missing Disallow: {pat})")
+                    if pat not in leaked_wildcard_patterns:
+                        leaked_wildcard_patterns.append(pat)
 
         bots_verdict[tok] = {
             "token": tok,
@@ -335,7 +354,7 @@ def parse_and_lint_robots(raw_text: str, site_origin: str) -> dict:
             "class": bot["cls"],
             "allowed_root": allowed_root,
             "allowed_llms_txt": allowed_llms,
-            "allowed_go_path": allowed_go,
+            "leaked_wildcard_disallows": bot_leaked_pats,
             "group": matched_group_label,
             "is_explicitly_named": is_named,
             "deciding_rule": deciding_rule,
@@ -351,8 +370,8 @@ def parse_and_lint_robots(raw_text: str, site_origin: str) -> dict:
         "lint": lint,
         "sitemaps": sitemaps,
         "groups_count": len(groups),
-        "wildcard_blocks_go": wildcard_blocks_go,
-        "wildcard_blocks_api": wildcard_blocks_api,
+        "wildcard_disallows": wildcard_disallows,
+        "leaked_wildcard_patterns": leaked_wildcard_patterns,
         "named_group_leaks": named_group_leaks,
         "content_signals": {
             "present": bool(all_cs or orphan_content_signals),
